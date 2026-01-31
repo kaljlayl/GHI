@@ -1,0 +1,133 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: ghi-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ghi_surveillance}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ghi-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: ghi-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ghi-network
+
+  pandemiq:
+    build:
+      context: ./services/pandemiq-service
+    container_name: ghi-pandemiq
+    environment:
+      QUANTIZATION: ${PANDEMIQ_QUANTIZATION:-4bit}
+      MODEL_NAME: ${PANDEMIQ_MODEL_NAME:-Paschalidis-NOC-Lab/PandemIQ-Llama}
+      DEVICE: ${PANDEMIQ_DEVICE:-cuda}
+      # GPU Memory limit - use max 50% of GPU memory
+      PYTORCH_CUDA_ALLOC_CONF: "max_split_size_mb:512"
+      CUDA_MEMORY_FRACTION: "0.5"
+      # RLHF Training directories
+      ADAPTERS_DIR: /app/models/adapters
+      REWARD_MODELS_DIR: /app/models/reward
+      TRAINING_DATA_DIR: /app/data/training
+    ports:
+      - "8001:8001"
+    volumes:
+      - pandemiq_models:/app/models
+      - pandemiq_cache:/root/.cache/huggingface
+      - pandemiq_adapters:/app/models/adapters
+      - pandemiq_reward:/app/models/reward
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    networks:
+      - ghi-network
+
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ghi-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-ghi_surveillance}}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      PANDEMIQ_URL: ${PANDEMIQ_SERVICE_URL:-http://pandemiq:8001}
+      ENABLE_AI_ANALYSIS: ${ENABLE_AI_ANALYSIS:-1}
+      # Data collectors - enable/disable polling
+      ENABLE_BEACON_POLLING: ${ENABLE_BEACON_POLLING:-1}
+      ENABLE_PROMED_POLLING: ${ENABLE_PROMED_POLLING:-1}
+      ENABLE_WHO_DON_POLLING: ${ENABLE_WHO_DON_POLLING:-1}
+      ENABLE_ECDC_POLLING: ${ENABLE_ECDC_POLLING:-1}
+      ENABLE_CDC_NNDSS_POLLING: ${ENABLE_CDC_NNDSS_POLLING:-0}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - backend_logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ghi-network
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ghi-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - ghi-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  pandemiq_models:
+  pandemiq_cache:
+  pandemiq_adapters:    # Trained LoRA adapters
+  pandemiq_reward:      # Trained reward models
+  backend_logs:
+
+networks:
+  ghi-network:
+    driver: bridge
+

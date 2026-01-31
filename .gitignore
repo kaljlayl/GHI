@@ -169,6 +169,7 @@ Thumbs.db
 backend/ghi_system.db
 backend/.env
 backend/.credentials/
+backend/*.log
 
 # Debug and diagnostic scripts
 debug_*.py

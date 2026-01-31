@@ -26,6 +26,7 @@ Geocode Sources:
 import hashlib
 import logging
 import time
+import asyncio
 from typing import Dict, Optional
 from datetime import datetime
 
@@ -155,9 +156,9 @@ def get_cached_coordinates(location_hash: str, db: Session) -> Optional[Dict]:
         return None
 
 
-def geocode_with_nominatim(query: str) -> Optional[tuple]:
+async def geocode_with_nominatim(query: str) -> Optional[tuple]:
     """
-    Call Nominatim API to geocode a location string.
+    Call Nominatim API to geocode a location string (async with executor pattern).
 
     Args:
         query: Location query string
@@ -167,11 +168,17 @@ def geocode_with_nominatim(query: str) -> Optional[tuple]:
     """
     try:
         logger.info(f"Calling Nominatim API: {query}")
-        location = geolocator.geocode(query, timeout=5)
+
+        # Run blocking geocode in thread pool to avoid blocking event loop
+        loop = asyncio.get_event_loop()
+        location = await loop.run_in_executor(
+            None,
+            lambda: geolocator.geocode(query, timeout=5)
+        )
 
         if location:
-            # CRITICAL: Sleep 1.1 seconds for rate limit compliance
-            time.sleep(1.1)
+            # CRITICAL: Non-blocking sleep for rate limit compliance
+            await asyncio.sleep(1.1)
             return (location.latitude, location.longitude)
 
         logger.warning(f"Nominatim returned no results for: {query}")
@@ -188,13 +195,13 @@ def geocode_with_nominatim(query: str) -> Optional[tuple]:
         return None
 
 
-def geocode_signal_location(
+async def geocode_signal_location(
     country: str,
     location: Optional[str] = None,
     db: Optional[Session] = None
 ) -> Dict:
     """
-    Geocode a signal location with cache-first architecture.
+    Geocode a signal location with cache-first architecture (async).
 
     Process:
     1. Calculate location_hash for cache key
@@ -219,7 +226,7 @@ def geocode_signal_location(
     """
     location_hash = calculate_location_hash(country, location)
 
-    # Step 1: Check database cache
+    # Step 1: Check database cache (sync DB query is fast)
     if db:
         cached = get_cached_coordinates(location_hash, db)
         if cached:
@@ -228,7 +235,7 @@ def geocode_signal_location(
     # Step 2: Try geocoding specific location
     if location:
         query = f"{location}, {country}"
-        coords = geocode_with_nominatim(query)
+        coords = await geocode_with_nominatim(query)
 
         if coords:
             logger.info(f"Geocoded location: {query} → {coords}")
@@ -253,7 +260,7 @@ def geocode_signal_location(
         }
 
     # Step 4: Try geocoding country name via API
-    coords = geocode_with_nominatim(country)
+    coords = await geocode_with_nominatim(country)
     if coords:
         logger.info(f"Geocoded country via API: {country} → {coords}")
         return {

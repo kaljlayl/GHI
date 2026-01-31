@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaf
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'leaflet.heat';
 import type { MapMarkerData } from '../types';
 
 interface SurveillanceMapProps {
@@ -85,20 +86,32 @@ function MapLegend() {
   );
 }
 
-// Auto-fit bounds hook
-function AutoFitBounds({ signals }: { signals: MapMarkerData[] }) {
+// Fit All button component
+interface FitAllControlProps {
+  signals: MapMarkerData[];
+  className?: string;
+}
+
+function FitAllControl({ signals, className }: FitAllControlProps) {
   const map = useMap();
 
-  useEffect(() => {
+  const handleFitAll = () => {
     const validSignals = signals.filter((s) => s.latitude && s.longitude);
-
     if (validSignals.length > 0) {
       const bounds = validSignals.map((s) => [s.latitude!, s.longitude!] as [number, number]);
       map.fitBounds(bounds, { padding: [50, 50] });
     }
-  }, [signals, map]);
+  };
 
-  return null;
+  return (
+    <button
+      onClick={handleFitAll}
+      className={`glass-panel rounded-lg px-4 py-2 text-xs font-bold text-ghi-teal hover:bg-ghi-teal/10 transition-colors ${className || ''}`}
+      title="Fit all markers in view"
+    >
+      Fit All
+    </button>
+  );
 }
 
 export default function SurveillanceMap({ signals, height = '600px' }: SurveillanceMapProps) {
@@ -128,7 +141,7 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
   const heatmapPoints = useMemo(
     () =>
       validSignals.map(
-        (s) => [s.latitude!, s.longitude!, (s.priority_score || 0) / 100] as [number, number, number]
+        (s) => [s.latitude!, s.longitude!, 1] as [number, number, number]
       ),
     [validSignals]
   );
@@ -143,8 +156,8 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
 
   return (
     <div className="relative w-full glass-panel rounded-3xl border border-ghi-blue/20 overflow-hidden" style={{ height }}>
-      {/* View toggle controls */}
-      <div className="absolute top-4 left-4 z-[1000] flex gap-2">
+      {/* View toggle controls and signal count */}
+      <div className="absolute top-4 right-4 z-[1000] flex gap-2">
         <button
           onClick={() => setViewMode('cluster')}
           className={`glass-panel rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
@@ -165,14 +178,14 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
         >
           Heatmap View
         </button>
-      </div>
 
-      {/* Signal count badge */}
-      <div className="absolute top-4 right-4 z-[1000] glass-panel rounded-lg px-3 py-1">
-        <p className="text-xs">
-          <span className="text-ghi-teal font-bold">{validSignals.length}</span>
-          <span className="text-slate-400"> signals</span>
-        </p>
+        {/* Signal count badge */}
+        <div className="glass-panel rounded-lg px-3 py-1">
+          <p className="text-xs">
+            <span className="text-ghi-teal font-bold">{validSignals.length}</span>
+            <span className="text-slate-400"> signals</span>
+          </p>
+        </div>
       </div>
 
       {/* Map legend */}
@@ -187,23 +200,28 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
         zoomAnimation={true}
         fadeAnimation={true}
         markerZoomAnimation={true}
-        whenCreated={(map) => {
-          mapRef.current = map;
-        }}
+        ref={mapRef}
       >
         {/* CartoDB Dark Matter tiles */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          noWrap={false}
+          bounds={[[-90, -180], [90, 180]] as any}
+          maxNativeZoom={19}
+          keepBuffer={4}
+          updateWhenIdle={false}
+          updateWhenZooming={true}
         />
 
-        {/* Auto-fit bounds */}
-        <AutoFitBounds signals={validSignals} />
+        {/* Fit All control */}
+        <FitAllControl signals={validSignals} className="absolute top-16 right-4 z-[1000]" />
 
         {/* Cluster view */}
         {viewMode === 'cluster' && (
           <MarkerClusterGroup
             chunkedLoading
+            maxClusterRadius={20}
             iconCreateFunction={(cluster: any) => {
               const count = cluster.getChildCount();
               return L.divIcon({
@@ -223,52 +241,88 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
                 color={getPriorityColor(signal.priority_score || 0)}
                 weight={2}
               >
-                <Popup minWidth={300} maxWidth={400}>
-                  <div className="space-y-3 p-2">
-                    <h3 className="font-bold text-ghi-teal text-lg">{signal.disease}</h3>
-                    <div className="space-y-2">
-                      <p className="text-sm">
-                        <span className="text-slate-400 font-semibold">Location:</span>{' '}
-                        {signal.country}
-                        {signal.location && ` // ${signal.location}`}
-                      </p>
-                      <p className="text-sm">
-                        <span className="text-slate-400 font-semibold">Date:</span>{' '}
-                        {new Date(signal.date_reported).toLocaleDateString()}
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                          <span className="text-slate-400">Cases:</span>
-                          <span className="font-bold text-white ml-1">{signal.cases}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Deaths:</span>
-                          <span className="font-bold ml-1" style={{ color: '#FF3131' }}>
-                            {signal.deaths}
-                          </span>
-                        </div>
+                <Popup minWidth={300} maxWidth={400} offset={[0, -10]}>
+                  <div className="space-y-3 p-5">
+                    <h3 className="font-black text-ghi-teal text-lg uppercase tracking-wider">
+                      {signal.disease}
+                    </h3>
+
+                    {/* Context Section */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Location
+                        </span>
+                        <span className="text-sm font-black text-white text-right">
+                          {signal.country}
+                          {signal.location && ` // ${signal.location}`}
+                        </span>
                       </div>
-                      <p className="text-sm">
-                        <span className="text-slate-400 font-semibold">CFR:</span>
-                        <span className="ml-1">
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Date
+                        </span>
+                        <span className="text-sm font-black text-white">
+                          {new Date(signal.date_reported).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Health Metrics Section */}
+                    <div className="space-y-4 pt-4 border-t border-slate-700/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Cases
+                        </span>
+                        <span className="text-sm font-black text-ghi-teal">
+                          {signal.cases}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Deaths
+                        </span>
+                        <span className="text-sm font-black text-red-400">
+                          {signal.deaths}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          CFR
+                        </span>
+                        <span className="text-sm font-black text-amber-400">
                           {signal.cases > 0
                             ? ((signal.deaths / signal.cases) * 100).toFixed(1)
-                            : 0}
-                          %
+                            : 0}%
                         </span>
-                      </p>
-                      <p className="text-sm">
-                        <span className="text-slate-400 font-semibold">Priority:</span>
+                      </div>
+                    </div>
+
+                    {/* Status Section */}
+                    <div className="space-y-4 pt-4 border-t border-slate-700/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Priority
+                        </span>
                         <span
-                          className="ml-1 font-bold"
+                          className="text-sm font-black"
                           style={{ color: getPriorityColor(signal.priority_score || 0) }}
                         >
                           {(signal.priority_score || 0).toFixed(1)}
                         </span>
-                      </p>
-                      <p className="text-xs text-slate-500 uppercase tracking-wide">
-                        {signal.triage_status}
-                      </p>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                          Status
+                        </span>
+                        <span className="text-xs font-black text-slate-400 uppercase tracking-wide">
+                          {signal.triage_status}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Popup>

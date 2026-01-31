@@ -1,8 +1,16 @@
 import { useScraperStatus } from '../hooks/useScraperStatus';
 
+const parseUtcDate = (value?: string | null) => {
+  if (!value) return null;
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(value);
+  const date = new Date(hasTz ? value : `${value}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 const formatRelativeTime = (value?: string | null) => {
-  if (!value) return 'never';
-  const diffMs = Date.now() - new Date(value).getTime();
+  const date = parseUtcDate(value);
+  if (!date) return 'never';
+  const diffMs = Date.now() - date.getTime();
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins}m ago`;
@@ -10,6 +18,15 @@ const formatRelativeTime = (value?: string | null) => {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
+};
+
+const formatNextSync = (value?: string | null) => {
+  const date = parseUtcDate(value);
+  if (!date) return null;
+  const diffMs = date.getTime() - Date.now();
+  if (diffMs <= 0) return 'now';
+  const mins = Math.ceil(diffMs / 60000);
+  return `${mins}m`;
 };
 
 export default function ScraperStatusCard() {
@@ -30,11 +47,10 @@ export default function ScraperStatusCard() {
         <div className="flex items-center gap-3">
           {/* Pulsing indicator dot */}
           <div
-            className={`w-2.5 h-2.5 rounded-full ${
-              status?.is_active
+            className={`w-2.5 h-2.5 rounded-full ${status?.is_active
                 ? 'bg-ghi-teal shadow-[0_0_8px_#00F2FF] animate-pulse'
                 : 'bg-slate-600'
-            }`}
+              }`}
           ></div>
 
           {/* Status text */}
@@ -50,6 +66,11 @@ export default function ScraperStatusCard() {
         {status?.last_sync_count !== undefined && status.last_sync_count > 0 && (
           <span className="text-ghi-teal ml-2">({status.last_sync_count} signals)</span>
         )}
+        {!status?.can_sync_now && status?.next_allowed_sync_at && (
+          <span className="text-slate-400 ml-2">
+            · Next sync in {formatNextSync(status.next_allowed_sync_at)}
+          </span>
+        )}
       </div>
 
       {/* Error display */}
@@ -59,17 +80,16 @@ export default function ScraperStatusCard() {
         </div>
       )}
 
-      {/* Sync button */}
+      {/* Sync button - always enabled for manual polling (backend bypasses rate limit) */}
       <button
         onClick={triggerSync}
-        disabled={!status?.can_sync_now || syncing}
+        disabled={syncing || status?.is_active}
         className={`
           w-full py-2 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider
           transition-all duration-300 relative z-10
-          ${
-            status?.can_sync_now && !syncing
-              ? 'bg-ghi-teal/20 border border-ghi-teal/50 text-ghi-teal hover:bg-ghi-teal/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
-              : 'bg-slate-800/50 border border-slate-700/50 text-slate-600 cursor-not-allowed'
+          ${!syncing && !status?.is_active
+            ? 'bg-ghi-teal/20 border border-ghi-teal/50 text-ghi-teal hover:bg-ghi-teal/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
+            : 'bg-slate-800/50 border border-slate-700/50 text-slate-600 cursor-not-allowed'
           }
         `}
       >

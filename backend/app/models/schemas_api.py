@@ -32,16 +32,29 @@ class SignalResponse(SignalBase):
     current_status: str
     created_at: datetime
     updated_at: datetime
+    # Geocoding Fields
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    # AI Analysis Fields
+    source: Optional[str] = None
+    ai_summary: Optional[str] = None
+    ai_risk_score: Optional[int] = None
+    ai_confidence: Optional[float] = None
+    ai_classification: Optional[str] = None
+    ai_suggested_actions: Optional[List[str]] = None
+    ai_last_processed_at: Optional[datetime] = None
+    ai_processing_error: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
 class AssessmentBase(BaseModel):
     signal_id: UUID
     assessment_type: str
-    assigned_to: UUID
 
-class AssessmentCreate(AssessmentBase):
-    pass
+class AssessmentCreate(BaseModel):
+    signal_id: UUID
+    assessment_type: str
+    assigned_to: Optional[UUID] = None  # Auto-populated from current_user if not provided
 
 class AssessmentUpdate(BaseModel):
     ihr_question_1: Optional[bool] = None
@@ -210,6 +223,7 @@ class MapMarker(BaseModel):
     deaths: int
     triage_status: str
     date_reported: date
+    source: str = "WHO Beacon"
 
 
 class HeatmapPoint(BaseModel):
@@ -234,3 +248,27 @@ class ScraperStatusResponse(BaseModel):
     last_sync_count: int = 0
     next_allowed_sync_at: Optional[datetime] = None
     can_sync_now: bool
+
+
+class AIAnalysisRequest(BaseModel):
+    task: str = "triage"  # "triage" or "assessment"
+
+class AIAnalysisResponse(BaseModel):
+    signal_id: UUID
+    priority_score: Optional[int] = None
+    classification: Optional[str] = None
+    summary: Optional[str] = None
+    suggested_actions: Optional[List[str]] = None
+    confidence: Optional[float] = None
+    rra_data: Optional[dict] = None
+    processed_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class AIHealthResponse(BaseModel):
+    status: str
+    circuit_breaker: str
+    enabled: bool
+    model_loaded: Optional[bool] = None
+    device: Optional[str] = None
+    error: Optional[str] = None

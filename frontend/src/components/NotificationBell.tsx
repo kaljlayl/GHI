@@ -113,7 +113,7 @@ export default function NotificationBell() {
 
       {/* Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 max-h-[600px] overflow-hidden glass-panel rounded-2xl border border-ghi-blue/10 shadow-2xl">
+        <div className="absolute right-0 mt-2 w-96 max-w-[calc(100vw-2rem)] max-h-[600px] overflow-hidden glass-panel rounded-2xl border border-ghi-blue/10 shadow-2xl">
           {/* Header */}
           <div className="p-4 border-b border-ghi-blue/10 flex items-center justify-between">
             <div>
@@ -152,11 +152,10 @@ export default function NotificationBell() {
                   <button
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`w-full p-4 text-left hover:bg-ghi-teal/5 transition-all border-l-4 ${
-                      notification.read
-                        ? 'border-l-transparent opacity-70'
-                        : 'border-l-ghi-teal'
-                    } ${getPriorityColor(notification.priority)}`}
+                    className={`w-full p-4 text-left hover:bg-ghi-teal/5 transition-all border-l-4 ${notification.read
+                      ? 'border-l-transparent opacity-70'
+                      : 'border-l-ghi-teal'
+                      } ${getPriorityColor(notification.priority)}`}
                   >
                     <div className="flex items-start gap-3">
                       <div className="flex-1 min-w-0">
@@ -168,7 +167,7 @@ export default function NotificationBell() {
                             <div className="w-2 h-2 rounded-full bg-ghi-teal shadow-[0_0_6px_#00F2FF] flex-shrink-0"></div>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-400 line-clamp-2 mb-2">
+                        <p className="text-[10px] text-slate-400 line-clamp-2 mb-2" title={notification.message}>
                           {notification.message}
                         </p>
                         <div className="flex items-center gap-2">
@@ -177,11 +176,10 @@ export default function NotificationBell() {
                           </span>
                           {notification.priority !== 'Normal' && (
                             <span
-                              className={`text-[8px] font-black uppercase px-2 py-0.5 rounded ${
-                                notification.priority === 'Critical'
-                                  ? 'bg-ghi-critical/20 text-ghi-critical'
-                                  : 'bg-ghi-warning/20 text-ghi-warning'
-                              }`}
+                              className={`text-[8px] font-black uppercase px-2 py-0.5 rounded ${notification.priority === 'Critical'
+                                ? 'bg-ghi-critical/20 text-ghi-critical'
+                                : 'bg-ghi-warning/20 text-ghi-warning'
+                                }`}
                             >
                               {notification.priority}
                             </span>

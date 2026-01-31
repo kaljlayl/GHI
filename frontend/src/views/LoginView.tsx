@@ -81,7 +81,7 @@ const LoginView = () => {
 
                         <div className="space-y-4">
                             <div className="relative group">
-                                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest absolute -top-2 left-4 bg-ghi-navy px-2 z-10">Username or Email</label>
+                                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest absolute -top-2 left-4 bg-[rgba(13,13,13,0.95)] px-2 z-10">Username or Email</label>
                                 <input
                                     type="text"
                                     value={username}
@@ -91,7 +91,7 @@ const LoginView = () => {
                                 />
                             </div>
                             <div className="relative group">
-                                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest absolute -top-2 left-4 bg-ghi-navy px-2 z-10">Password</label>
+                                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest absolute -top-2 left-4 bg-[rgba(13,13,13,0.95)] px-2 z-10">Password</label>
                                 <input
                                     type="password"
                                     value={password}
@@ -117,9 +117,9 @@ const LoginView = () => {
                         </button>
                     </form>
 
-                    <div className="mt-10 pt-8 border-t border-white/5 flex justify-between items-center text-[8px] font-black text-slate-600 uppercase tracking-widest">
+                    <div className="mt-10 pt-8 border-t border-white/5 flex flex-col sm:flex-row justify-between items-center gap-3 text-[8px] font-black text-slate-600 uppercase tracking-widest">
                         <span>Only Authorised Access</span>
-                        <div className="flex gap-4">
+                        <div className="flex gap-4 flex-wrap justify-center">
                             <span className="text-ghi-teal/40">Status: Optimal</span>
                             <span className="animate-pulse text-ghi-teal">LINK: BEACON</span>
                         </div>

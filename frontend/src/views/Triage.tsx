@@ -14,29 +14,67 @@ const SignalCard = ({ signal }: { signal: Signal }) => {
 
   return (
     <div
-      className={`glass-panel p-8 rounded-3xl border border-white/5 relative overflow-hidden transition-all duration-500 hover:border-ghi-blue/30 group ${
-        priority > 85 ? 'pulse-critical ring-1 ring-ghi-critical/20' : ''
-      }`}
+      className={`glass-panel p-8 rounded-3xl border border-white/5 relative transition-all duration-500 hover:border-ghi-blue/30 group ${priority > 85 ? 'pulse-critical ring-1 ring-ghi-critical/20' : ''
+        }`}
     >
-      <div className="absolute top-0 right-0 w-32 h-32 bg-ghi-teal/5 blur-3xl rounded-full -mr-16 -mt-16 group-hover:bg-ghi-teal/10 transition-all"></div>
+      <div className="absolute top-0 right-0 w-32 h-32 bg-ghi-teal/5 blur-3xl rounded-full -mr-16 -mt-16 group-hover:bg-ghi-teal/10 transition-all overflow-hidden pointer-events-none"></div>
 
       <div className="flex justify-between items-start mb-6 relative z-10">
         <div>
-          <span
-            className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-[0.2em] ${
-              priority > 85
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-[0.2em] ${priority > 85
                 ? 'bg-ghi-critical/10 text-ghi-critical border border-ghi-critical/20 shadow-[0_0_10px_rgba(255,49,49,0.1)]'
                 : 'bg-ghi-warning/10 text-ghi-warning border border-ghi-warning/20'
-            }`}
-          >
-            {priority > 85 ? 'Biohazard Critical' : 'Priority Assessment'}
-          </span>
+                }`}
+            >
+              {priority > 85 ? 'Biohazard Critical' : 'Priority Assessment'}
+            </span>
+            {/* AI Analysis Badge - inline with priority badge */}
+            {signal.ai_risk_score !== null && signal.ai_risk_score !== undefined && (
+              <div className="ai-tooltip">
+                <div className={`ai-badge text-[8px] ${signal.ai_classification === 'Critical' ? 'ai-score-critical' :
+                  signal.ai_classification === 'High' ? 'ai-score-high' :
+                    signal.ai_classification === 'Medium' ? 'ai-score-medium' :
+                      'ai-score-low'
+                  }`}>
+                  <span>AI: {signal.ai_risk_score}</span>
+                  {signal.ai_confidence && (
+                    <span className="opacity-75">
+                      ({Math.round(signal.ai_confidence * 100)}%)
+                    </span>
+                  )}
+                </div>
+                {signal.ai_summary && (
+                  <div className="ai-tooltip-content">
+                    <div className="font-bold mb-1">{signal.ai_classification} Risk</div>
+                    <div className="text-xs opacity-90">{signal.ai_summary}</div>
+                    {signal.ai_suggested_actions && signal.ai_suggested_actions.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-white/20">
+                        <div className="font-semibold text-[10px] uppercase">Suggested Actions:</div>
+                        <ul className="text-xs opacity-90 list-disc list-inside">
+                          {signal.ai_suggested_actions.slice(0, 2).map((action, i) => (
+                            <li key={i}>{action}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <h3 className="text-2xl font-black text-white mt-4 uppercase tracking-wider">{signal.disease}</h3>
           <div className="flex items-center gap-2 mt-1">
             <div className="w-1.5 h-1.5 rounded-full bg-slate-500"></div>
             <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest">
               {signal.country} {signal.location ? `// ${signal.location}` : ''}
             </p>
+          </div>
+          <div className="mt-2">
+            <span className="px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-ghi-blue/10 text-ghi-blue border border-ghi-blue/20">
+              {signal.source || 'WHO Beacon'}
+            </span>
           </div>
         </div>
         <div className="text-right">
@@ -63,7 +101,7 @@ const SignalCard = ({ signal }: { signal: Signal }) => {
         </div>
       </div>
 
-      <p className="text-slate-400 text-xs mb-8 line-clamp-3 leading-relaxed font-medium italic relative z-10">
+      <p className="text-slate-400 text-xs mb-8 line-clamp-3 leading-relaxed font-medium italic relative z-10" title={signal.description || 'No description available.'}>
         "{signal.description || 'No description available.'}"
       </p>
 
@@ -161,7 +199,7 @@ const Triage = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {signals.map((signal) => (
           <SignalCard key={signal.id} signal={signal} />
         ))}

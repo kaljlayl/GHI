@@ -1,3 +1,8 @@
+"""
+WHO Beacon collector for disease outbreak surveillance.
+Scrapes disease events from beaconbio.org using Playwright for JavaScript rendering.
+"""
+
 import datetime
 import hashlib
 import json
@@ -6,15 +11,15 @@ import os
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
-import httpx
 from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright
+from playwright.async_api import async_playwright
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.schema import Signal
 from app.services import notification_service
 from app.services.geocoding_service import geocode_signal_location
+from app.services.ai_client import AIClient
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +29,13 @@ DROP_KEYWORDS = {"name", "email", "phone", "mobile", "contact", "address", "pati
 
 
 class BeaconCollector:
+    """
+    Collector for WHO Beacon disease events.
+
+    Uses Playwright for browser-based scraping to handle the React SPA.
+    """
+
+    SOURCE_NAME = "WHO Beacon"
     _last_sync_at: Optional[datetime.datetime] = None
     _sync_in_progress: bool = False
     _last_sync_error: Optional[str] = None
@@ -38,25 +50,37 @@ class BeaconCollector:
         self.timeout_ms = int(os.getenv("BEACON_TIMEOUT_MS", "15000"))
         self.min_interval_minutes = int(os.getenv("BEACON_MIN_INTERVAL_MINUTES", "15"))
 
-    def fetch_and_process(self) -> int:
-        """Fetch, parse, sanitize, and persist Beacon events."""
-        if self._should_skip_poll():
+    async def fetch_and_process(self, force: bool = False) -> int:
+        """Fetch, parse, sanitize, and persist Beacon events (async).
+        
+        Args:
+            force: If True, bypass rate limit check (for manual polling)
+        """
+        if not force and self._should_skip_poll():
             return 0
 
         BeaconCollector._sync_in_progress = True
         try:
             logger.info("Polling WHO Beacon via scraper service...")
-            BeaconCollector._last_sync_at = datetime.datetime.utcnow()
-            events = self._scrape_events()
-            normalized = self._normalize_events(events)
+            BeaconCollector._last_sync_at = datetime.datetime.now(datetime.timezone.utc)
+            events = await self._scrape_events()
+            normalized = await self._normalize_events(events)
 
             new_count = 0
+            new_signals = []
             for event in normalized:
                 if not self._is_duplicate(event):
-                    self._create_signal(event)
+                    signal = self._create_signal(event)
+                    new_signals.append(signal)
                     new_count += 1
 
-            self.db.commit()
+            self.db.commit()  # Persist signals first
+
+            # Trigger AI analysis for new signals
+            for signal in new_signals:
+                await self._analyze_signal_async(signal)
+
+            self.db.commit()  # Persist AI results
             logger.info("Poll complete. Found %s new signals.", new_count)
 
             BeaconCollector._last_sync_count = new_count
@@ -69,58 +93,51 @@ class BeaconCollector:
         finally:
             BeaconCollector._sync_in_progress = False
 
-    def _scrape_events(self) -> List[Dict[str, Any]]:
-        html = self._fetch_beacon_html()
+    async def _scrape_events(self) -> List[Dict[str, Any]]:
+        html = await self._fetch_beacon_html()
         return self._parse_events(html)
 
-    def _fetch_beacon_html(self) -> str:
-        # Direct connection to the target site using Playwright
+    async def _fetch_beacon_html(self) -> str:
+        # Direct connection to the target site using Playwright (async)
         base_url = os.getenv("BEACON_BASE_URL", "https://beaconbio.org")
         url = f"{base_url}{self.beacon_path}"
         logger.info(f"Navigating to {url} with Playwright...")
 
         browser = None
+        context = None
         try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
-                context = browser.new_context()
-                page = context.new_page()
+            async with async_playwright() as p:
+                browser = await p.chromium.launch(headless=True)
+                context = await browser.new_context()
+                page = await context.new_page()
 
                 # Navigate and wait for network idle to ensure initial load
-                page.goto(url, wait_until=self.wait if self.wait in ["load", "domcontentloaded", "networkidle"] else "networkidle")
+                await page.goto(url, wait_until=self.wait if self.wait in ["load", "domcontentloaded", "networkidle"] else "networkidle", timeout=30000)
 
                 # Scroll to bottom to trigger lazy loading
-                # We'll do a few scrolls to ensure we get a good amount of data
-                # The user's example did one scroll, but real infinite scrolls might need more.
-                # Sticking to the user's example pattern but adding a small loop for robustness if needed.
-                # For now, following the user's explicit example:
-                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
 
-                # Wait for potential new content.
-                # The user's example waited for a specific selector.
-                # Since we don't know the exact selector for new items definitively without seeing the live site,
-                # we'll wait for a generic short timeout or network idle again.
-                # However, to match the user's specific request "Wait for the data to actually appear",
-                # and knowing the structure from _parse_events (looking for article, .event-card, etc),
-                # we can try to wait for one of those if they are loaded dynamically.
-                # But if the page starts empty, we need to wait for at least one.
-                # If the page has initial data, this wait might return immediately.
-                # A safe bet is waiting for a short period for network requests to settle after scroll.
+                # Wait for potential new content after scroll
                 try:
-                    page.wait_for_load_state("networkidle", timeout=5000)
+                    await page.wait_for_load_state("networkidle", timeout=5000)
                 except Exception:
                     logger.warning("Network idle timeout after scroll, proceeding with captured content.")
 
-                content = page.content()
+                content = await page.content()
                 return content
         except Exception as e:
             logger.error(f"Playwright scraping failed: {e}")
             return ""
         finally:
-            # Always close browser to prevent resource leak
+            # Close context and browser in correct order to prevent resource leak
+            if context:
+                try:
+                    await context.close()
+                except Exception:
+                    pass
             if browser:
                 try:
-                    browser.close()
+                    await browser.close()
                 except Exception as close_err:
                     logger.warning(f"Failed to close browser: {close_err}")
 
@@ -235,7 +252,7 @@ class BeaconCollector:
         keys = {k.lower() for k in node.keys()}
         return "disease" in keys and ("country" in keys or "location" in keys)
 
-    def _normalize_events(self, events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    async def _normalize_events(self, events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         normalized: List[Dict[str, Any]] = []
         for event in events:
             disease = self._clean_text(event.get("disease"))
@@ -256,15 +273,15 @@ class BeaconCollector:
             if cases > 0 and deaths >= 0:
                 case_fatality_rate = round((deaths / cases) * 100, 2)
 
-            # Geocode location (with cache-first DB lookup)
+            # Geocode location (with cache-first DB lookup) - now async
             geocode_result = {}
             try:
-                geocode_result = geocode_signal_location(country, location, db=self.db)
+                geocode_result = await geocode_signal_location(country, location, db=self.db)
             except Exception as e:
                 logger.error(f"Geocoding failed for {country}, {location}: {str(e)}")
                 # Fallback: try country-only geocoding
                 try:
-                    geocode_result = geocode_signal_location(country, None, db=self.db)
+                    geocode_result = await geocode_signal_location(country, None, db=self.db)
                     logger.info(f"Using country-level fallback for {country}")
                 except Exception as fallback_err:
                     logger.error(f"Country-level geocoding also failed: {fallback_err}")
@@ -277,6 +294,7 @@ class BeaconCollector:
 
             normalized_event = {
                 "beacon_event_id": beacon_event_id,
+                "source": self.SOURCE_NAME,
                 "source_url": source_url or self._fallback_source_url(),
                 "raw_data": self._build_raw_data(event),
                 "disease": disease,
@@ -292,7 +310,7 @@ class BeaconCollector:
                 "priority_score": self._calculate_priority(cases, case_fatality_rate),
                 "triage_status": "Pending Triage",
                 "current_status": "New",
-                "last_beacon_sync": datetime.datetime.utcnow(),
+                "last_beacon_sync": datetime.datetime.now(datetime.timezone.utc),
                 # Geocoding fields
                 "latitude": geocode_result.get("latitude"),
                 "longitude": geocode_result.get("longitude"),
@@ -397,6 +415,10 @@ class BeaconCollector:
         if not last_sync:
             return False
 
+        # Ensure naive datetime for comparison
+        if last_sync.tzinfo is not None:
+            last_sync = last_sync.replace(tzinfo=None)
+
         min_interval = datetime.timedelta(minutes=self.min_interval_minutes)
         elapsed = datetime.datetime.utcnow() - last_sync
         if elapsed < min_interval:
@@ -424,11 +446,13 @@ class BeaconCollector:
             next_allowed = last_sync + min_interval
 
         return {
+            "source": self.SOURCE_NAME,
             "is_active": BeaconCollector._sync_in_progress,
             "last_sync_at": last_sync,
             "last_sync_error": BeaconCollector._last_sync_error,
             "last_sync_count": BeaconCollector._last_sync_count,
             "next_allowed_sync_at": next_allowed,
+            "can_sync_now": not self._should_skip_poll(),
         }
 
     def _is_duplicate(self, event: Dict[str, Any]) -> bool:
@@ -448,7 +472,7 @@ class BeaconCollector:
                 return True
         return False
 
-    def _create_signal(self, event_data: Dict[str, Any]) -> None:
+    def _create_signal(self, event_data: Dict[str, Any]) -> Signal:
         signal = Signal(**event_data)
         self.db.add(signal)
         self.db.flush()  # Ensure signal has an ID
@@ -456,6 +480,20 @@ class BeaconCollector:
         # Notify analysts of critical signals
         if signal.priority_score and signal.priority_score >= 85:
             notification_service.notify_new_critical_signal(signal, self.db)
+
+        return signal  # Return for AI processing
+
+    async def _analyze_signal_async(self, signal: Signal) -> None:
+        """Trigger AI analysis for a signal (non-blocking)."""
+        if not AIClient.is_available():
+            logger.debug("AI unavailable, skipping analysis for signal %s", signal.id)
+            return
+
+        try:
+            client = AIClient(self.db)
+            await client.analyze_signal(signal, task="triage")
+        except Exception as e:
+            logger.warning("AI analysis failed for signal %s: %s", signal.id, e)
 
     def _first_text(self, node: Any, selectors: Iterable[str]) -> Optional[str]:
         for selector in selectors:

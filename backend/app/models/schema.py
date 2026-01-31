@@ -8,13 +8,17 @@ class Signal(Base):
     __tablename__ = "signals"
     __table_args__ = (
         Index('idx_signals_coords', 'latitude', 'longitude'),
+        Index('idx_signals_source', 'source'),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     beacon_event_id = Column(String(255), unique=True)
     source_url = Column(Text, nullable=False)
     raw_data = Column(JSON, nullable=False)
-    
+
+    # Multi-Source Tracking
+    source = Column(String(50), nullable=False, default='WHO Beacon', index=True)
+
     disease = Column(String(255), nullable=False)
     country = Column(String(100), nullable=False)
     location = Column(String(255))
@@ -46,6 +50,17 @@ class Signal(Base):
     geocoded_at = Column(DateTime(timezone=True))
     geocode_source = Column(String(50))
     location_hash = Column(String(32), index=True)
+
+    # AI Analysis Fields (PandemIQ integration)
+    ai_summary = Column(Text)  # AI-generated risk summary
+    ai_risk_score = Column(Integer)  # 0-100 risk score
+    ai_confidence = Column(Numeric(3, 2))  # 0.00-1.00 confidence level
+    ai_classification = Column(String(50))  # "Critical", "High", "Medium", "Low"
+    ai_suggested_actions = Column(JSON)  # ["action1", "action2", ...]
+    ai_last_processed_at = Column(DateTime(timezone=True))  # Last AI analysis timestamp
+    ai_processing_error = Column(Text)  # Error message if AI analysis failed
+    ai_analysis_status = Column(String(30), default="pending")  # pending, completed, needs_review, failed
+    ai_review_notes = Column(Text)  # Analyst notes on AI analysis quality
 
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow)
     updated_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
@@ -186,3 +201,44 @@ class AuditLog(Base):
     __table_args__ = (
         Index('idx_audit_entity', 'entity_type', 'entity_id'),
     )
+
+
+class Preference(Base):
+    """Preference pairs for reward model training (RLHF)."""
+    __tablename__ = "preferences"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    signal_id = Column(UUID(as_uuid=True), ForeignKey("signals.id"), nullable=False)
+    prompt = Column(Text, nullable=False)  # Signal context used for generation
+    response_a = Column(Text, nullable=False)  # First AI response
+    response_b = Column(Text, nullable=False)  # Second AI response
+    preferred = Column(String(1), nullable=False)  # 'A', 'B', or 'E' (equal)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    notes = Column(Text)  # Optional analyst notes
+    created_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow)
+
+    __table_args__ = (
+        Index('idx_preferences_signal', 'signal_id'),
+        Index('idx_preferences_user', 'user_id'),
+    )
+
+
+class ModelVersion(Base):
+    """Tracks trained model versions and LoRA adapters."""
+    __tablename__ = "model_versions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    version = Column(String(50), nullable=False, unique=True)
+    adapter_path = Column(String(255), nullable=False)  # Path to LoRA adapter
+    base_model = Column(String(100), default="Paschalidis-NOC-Lab/PandemIQ-Llama")
+    training_samples = Column(Integer, default=0)  # Number of preference pairs used
+    reward_score = Column(Numeric(5, 4))  # Average reward on validation set
+    is_active = Column(Boolean, default=False)  # Currently active model
+    training_config = Column(JSON)  # Hyperparameters used
+    created_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow)
+    activated_at = Column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index('idx_model_versions_active', 'is_active'),
+    )
+

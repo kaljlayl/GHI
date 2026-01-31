@@ -18,6 +18,15 @@ export type Signal = {
   // Geocoding fields
   latitude?: number | null;
   longitude?: number | null;
+  // AI Analysis Fields
+  source?: string | null;
+  ai_summary?: string | null;
+  ai_risk_score?: number | null;
+  ai_confidence?: number | null;
+  ai_classification?: 'Critical' | 'High' | 'Medium' | 'Low' | null;
+  ai_suggested_actions?: string[] | null;
+  ai_last_processed_at?: string | null;
+  ai_processing_error?: string | null;
 };
 
 export type Assessment = {
@@ -115,6 +124,7 @@ export type MapMarkerData = {
   deaths: number;
   triage_status: string;
   date_reported: string;
+  source: string;
 };
 
 export type HeatmapPointData = {
@@ -136,4 +146,45 @@ export type ScraperStatus = {
   last_sync_count: number;
   next_allowed_sync_at: string | null;
   can_sync_now: boolean;
+};
+
+// AI Analysis Types
+export type AIAnalysisRequest = {
+  task: 'triage' | 'assessment';
+};
+
+export type AIAnalysisResult = {
+  signal_id: string;
+  priority_score?: number | null;
+  classification?: 'Critical' | 'High' | 'Medium' | 'Low' | null;
+  summary?: string | null;
+  suggested_actions?: string[] | null;
+  confidence?: number | null;
+  rra_data?: {
+    hazard?: {
+      pathogen_characteristics?: string;
+      transmission_mode?: string;
+      severity?: string;
+    };
+    exposure?: {
+      population_at_risk?: string;
+      geographic_spread?: string;
+      vulnerable_groups?: string;
+    };
+    context?: {
+      health_system_capacity?: string;
+      previous_outbreaks?: string;
+      response_resources?: string;
+    };
+  } | null;
+  processed_at: string;
+};
+
+export type AIHealthStatus = {
+  status: 'healthy' | 'unhealthy';
+  circuit_breaker: 'closed' | 'open' | 'half-open';
+  enabled: boolean;
+  model_loaded?: boolean | null;
+  device?: string | null;
+  error?: string | null;
 };

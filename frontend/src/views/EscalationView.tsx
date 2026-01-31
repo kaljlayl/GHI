@@ -88,8 +88,8 @@ const EscalationCard = ({
   return (
     <div
       className={`glass-panel rounded-3xl border transition-all duration-500 ${isExpanded
-          ? 'border-ghi-teal/30 shadow-[0_0_30px_rgba(0,242,255,0.1)]'
-          : 'border-white/5 hover:border-ghi-blue/30'
+        ? 'border-ghi-teal/30 shadow-[0_0_30px_rgba(0,242,255,0.1)]'
+        : 'border-white/5 hover:border-ghi-blue/30'
         } relative overflow-hidden group`}
     >
       <div className="absolute top-0 right-0 w-32 h-32 bg-ghi-teal/5 blur-3xl rounded-full -mr-16 -mt-16 group-hover:bg-ghi-teal/10 transition-all"></div>
@@ -161,7 +161,7 @@ const EscalationCard = ({
           ) : details ? (
             <>
               {/* Signal Details */}
-              <div className="grid grid-cols-3 gap-6 py-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-4">
                 <div>
                   <p className="text-slate-500 text-[9px] uppercase font-black tracking-widest mb-1">
                     Reported Cases

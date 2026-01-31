@@ -11,9 +11,8 @@ const MetricCard = ({ label, value, trend, color }: any) => (
     <div className="flex items-end justify-between relative z-10">
       <h3 className="text-4xl font-black text-white tracking-tighter">{value}</h3>
       <div
-        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-opacity-10 text-[10px] font-black ${
-          color === 'red' ? 'bg-ghi-critical text-ghi-critical' : 'bg-ghi-teal text-ghi-teal'
-        }`}
+        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-opacity-10 text-[10px] font-black ${color === 'red' ? 'bg-ghi-critical text-ghi-critical' : 'bg-ghi-teal text-ghi-teal'
+          }`}
       >
         {trend}
       </div>
@@ -55,7 +54,7 @@ const Dashboard = () => {
 
     const recentSignals = [...signals]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 3);
+      .slice(0, 20);
 
     return { totalSignals, pendingTriage, activeAssessments, escalations, topCountries, recentSignals };
   }, [signals]);
@@ -63,7 +62,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
         <ScraperStatusCard />
         <MetricCard label="Global Signals" value={summary.totalSignals} trend="LIVE" color="teal" />
         <MetricCard label="Pending Triage" value={summary.pendingTriage} trend="LIVE" color="red" />
@@ -123,7 +122,7 @@ const Dashboard = () => {
               <span className="w-1.5 h-1.5 rounded-full bg-ghi-teal shadow-[0_0_8px_#00F2FF]"></span>
               Event Stream
             </h4>
-            <div className="space-y-6">
+            <div className="max-h-[500px] overflow-y-auto space-y-6 smooth-scroll custom-scrollbar pr-2">
               {summary.recentSignals.length === 0 && (
                 <p className="text-slate-500 text-[10px] uppercase tracking-widest">No signals yet</p>
               )}
@@ -145,6 +144,7 @@ const Dashboard = () => {
                     </p>
                     <p className="text-slate-500 text-[8px] font-black uppercase mt-1 tracking-widest">
                       {formatRelativeTime(a.created_at)}
+                      {a.source && ` (${a.source})`}
                     </p>
                   </div>
                 </div>

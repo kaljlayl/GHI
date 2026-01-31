@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import type { AIAnalysisResult } from '../types';
 
 type RRAFormData = {
   // Tab 1: Hazard Assessment
@@ -28,11 +29,12 @@ type RRAFormData = {
 };
 
 type RRAFormProps = {
+  signalId?: string;
   initialData?: Partial<RRAFormData>;
   onChange: (data: RRAFormData) => void;
 };
 
-const RRAForm = ({ initialData, onChange }: RRAFormProps) => {
+const RRAForm = ({ signalId, initialData, onChange }: RRAFormProps) => {
   const [activeTab, setActiveTab] = useState<'hazard' | 'exposure' | 'context' | 'summary'>('hazard');
 
   const [formData, setFormData] = useState<RRAFormData>({
@@ -59,10 +61,101 @@ const RRAForm = ({ initialData, onChange }: RRAFormProps) => {
   const [newUncertainty, setNewUncertainty] = useState('');
   const [newRecommendation, setNewRecommendation] = useState('');
 
+  // AI auto-fill state
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
   const updateFormData = (updates: Partial<RRAFormData>) => {
     const newData = { ...formData, ...updates };
     setFormData(newData);
     onChange(newData);
+  };
+
+  const handleAutoFill = async () => {
+    if (!signalId) return;
+
+    // Cancel any existing request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
+    setAiLoading(true);
+    setAiError(null);
+
+    try {
+      const response = await fetch(`/api/v1/signals/${signalId}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: 'assessment' }),
+        signal: abortControllerRef.current.signal
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'AI analysis failed');
+      }
+
+      const result: AIAnalysisResult = await response.json();
+
+      // Map AI results to form fields
+      if (result.rra_data) {
+        const updates: Partial<RRAFormData> = {};
+
+        if (result.rra_data.hazard) {
+          updates.pathogenCharacteristics = result.rra_data.hazard.pathogen_characteristics || '';
+        }
+        if (result.rra_data.exposure) {
+          updates.populationAtRisk = result.rra_data.exposure.population_at_risk || '';
+        }
+        if (result.rra_data.context) {
+          updates.healthSystemCapacity = result.rra_data.context.health_system_capacity || '';
+          updates.availableResources = result.rra_data.context.response_resources || '';
+        }
+
+        // Map classification to overall risk
+        if (result.classification) {
+          const riskMap: Record<string, RRAFormData['overallRisk']> = {
+            'Critical': 'Very High',
+            'High': 'High',
+            'Medium': 'Moderate',
+            'Low': 'Low'
+          };
+          updates.overallRisk = riskMap[result.classification] || null;
+        }
+
+        // Map confidence to confidence level
+        if (result.confidence !== null && result.confidence !== undefined) {
+          updates.confidenceLevel = result.confidence >= 0.8 ? 'High' :
+                                    result.confidence >= 0.5 ? 'Moderate' : 'Low';
+        }
+
+        // Map suggested actions to recommendations
+        if (result.suggested_actions) {
+          updates.recommendations = result.suggested_actions;
+        }
+
+        updateFormData(updates);
+      }
+    } catch (err) {
+      // Don't set error state if request was aborted (component unmounted)
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      setAiError(err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const toggleCheckbox = (field: 'transmissibility' | 'countermeasures' | 'exposurePathways', value: string) => {
@@ -119,6 +212,22 @@ const RRAForm = ({ initialData, onChange }: RRAFormProps) => {
             {tab.label}
           </button>
         ))}
+
+        {/* AI Auto-Fill Button */}
+        {signalId && (
+          <button
+            type="button"
+            onClick={handleAutoFill}
+            disabled={aiLoading}
+            className={`ai-autofill-btn ${aiLoading ? 'loading' : ''}`}
+          >
+            {!aiLoading && <span className="ai-sparkles">✨</span>}
+            {aiLoading ? 'Analyzing...' : 'Auto-Fill with PandemIQ'}
+          </button>
+        )}
+        {aiError && (
+          <span className="text-ghi-critical text-xs ml-2">{aiError}</span>
+        )}
       </div>
 
       {/* Tab Content */}

@@ -1,13 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List
 from pydantic import BaseModel
-import datetime
-from app.database import get_db
-from app.models.schema import Assessment, Signal, Escalation, User
+from datetime import datetime, timezone
+from app.database import get_db, SessionLocal
+from app.models.schema import Assessment, Signal, Escalation, User, AuditLog
 from app.models.schemas_api import AssessmentResponse, AssessmentCreate, AssessmentUpdate
-from app.auth import get_optional_current_user
+from app.auth import get_current_user, get_optional_current_user
 from app.services import notification_service
+from app.services.ai_client import AIClient
 
 router = APIRouter()
 
@@ -15,11 +16,11 @@ router = APIRouter()
 def create_assessment(
     assessment: AssessmentCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Create a new assessment. Requires authentication (Senior Analyst, Director, Admin)."""
     # Check role permissions
-    if current_user and current_user.role not in ["Senior Analyst", "Director", "Admin"]:
+    if current_user.role not in ["Senior Analyst", "Director", "Admin"]:
         raise HTTPException(status_code=403, detail="Insufficient permissions. Required: Senior Analyst, Director, or Admin")
 
     # Verify signal exists
@@ -27,14 +28,19 @@ def create_assessment(
     if not signal:
         raise HTTPException(status_code=404, detail="Signal not found")
 
-    db_assessment = Assessment(**assessment.model_dump())
+    # Auto-populate assigned_to from current user if not provided
+    assessment_data = assessment.model_dump()
+    if not assessment_data.get('assigned_to'):
+        assessment_data['assigned_to'] = current_user.id
+
+    db_assessment = Assessment(**assessment_data)
     db.add(db_assessment)
     db.commit()
     db.refresh(db_assessment)
     return db_assessment
 
 @router.get("/{assessment_id}", response_model=AssessmentResponse)
-def get_assessment(assessment_id: str, db: Session = Depends(get_db)):
+def get_assessment(assessment_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
@@ -45,11 +51,11 @@ def update_assessment(
     assessment_id: str,
     update: AssessmentUpdate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Update an assessment. Requires authentication (Analyst, Senior Analyst, Director, Admin)."""
     # Check role permissions
-    if current_user and current_user.role not in ["Analyst", "Senior Analyst", "Director", "Admin"]:
+    if current_user.role not in ["Analyst", "Senior Analyst", "Director", "Admin"]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     db_assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
@@ -69,15 +75,16 @@ class CompleteAssessmentRequest(BaseModel):
     justification: str
 
 @router.post("/{assessment_id}/complete", response_model=AssessmentResponse)
-def complete_assessment(
+async def complete_assessment(
     assessment_id: str,
     request: CompleteAssessmentRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Complete an assessment and optionally escalate to director. Requires authentication (Analyst, Senior Analyst, Director, Admin)."""
     # Check role permissions
-    if current_user and current_user.role not in ["Analyst", "Senior Analyst", "Director", "Admin"]:
+    if current_user.role not in ["Analyst", "Senior Analyst", "Director", "Admin"]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     # Get assessment
     db_assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
@@ -93,7 +100,7 @@ def complete_assessment(
     db_assessment.status = "Completed"
     db_assessment.outcome_decision = request.outcome
     db_assessment.outcome_justification = request.justification
-    db_assessment.completed_at = datetime.datetime.utcnow()
+    db_assessment.completed_at = datetime.now(timezone.utc)
 
     # Handle escalation
     if request.outcome == "escalate":
@@ -114,7 +121,7 @@ def complete_assessment(
             recommended_actions=[],
             director_status="Pending Review",
             escalated_by=db_assessment.assigned_to,
-            escalated_at=datetime.datetime.utcnow()
+            escalated_at=datetime.now(timezone.utc)
         )
         db.add(escalation)
         db.flush()  # Ensure escalation has an ID
@@ -127,6 +134,39 @@ def complete_assessment(
     elif request.outcome == "archive":
         # Archive signal
         signal.current_status = "Archived"
+
+    # Add audit log entry
+    audit_entry = AuditLog(
+        action_type="ASSESSMENT_COMPLETED",
+        entity_type="Assessment",
+        entity_id=db_assessment.id,
+        user_id=current_user.id,
+        description=f"Assessment completed with outcome: {request.outcome}",
+        timestamp=datetime.now(timezone.utc)
+    )
+    db.add(audit_entry)
+
+    # Queue AI feedback for training
+    # Note: Background tasks run after the response is sent, so the request-scoped
+    # db session will be closed. We need to create a new session inside the task.
+    human_verdict = "verified" if request.outcome == "escalate" else "rejected"
+    signal_id_for_feedback = signal.id
+    justification_for_feedback = request.justification
+
+    async def send_feedback():
+        # Create new session for background task (request session will be closed)
+        bg_db = SessionLocal()
+        try:
+            client = AIClient(bg_db)
+            await client.train_on_feedback(
+                signal_id=signal_id_for_feedback,
+                human_verdict=human_verdict,
+                notes=justification_for_feedback
+            )
+        finally:
+            bg_db.close()
+
+    background_tasks.add_task(send_feedback)
 
     db.commit()
     db.refresh(db_assessment)

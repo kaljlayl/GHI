@@ -26,9 +26,21 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login")
 optional_oauth2_scheme = HTTPBearer(auto_error=False)
 
 # JWT Configuration
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_MINUTES = int(os.getenv("JWT_EXPIRATION_MINUTES", "1440"))  # 24 hours default
+
+# Lazy JWT secret getter to avoid import-time crash when env var not set
+_jwt_secret_key_cache = None
+
+
+def _get_jwt_secret() -> str:
+    """Get JWT secret key, raising error only when actually needed."""
+    global _jwt_secret_key_cache
+    if _jwt_secret_key_cache is None:
+        _jwt_secret_key_cache = os.getenv("JWT_SECRET_KEY")
+        if not _jwt_secret_key_cache:
+            raise ValueError("JWT_SECRET_KEY environment variable must be set")
+    return _jwt_secret_key_cache
 
 
 def log_auth_failure(db: Session, request: Optional[Request], user_id: Optional[str], reason: str):
@@ -79,7 +91,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         expire = datetime.utcnow() + timedelta(minutes=JWT_EXPIRATION_MINUTES)
 
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, _get_jwt_secret(), algorithm=JWT_ALGORITHM)
     return encoded_jwt
 
 
@@ -97,7 +109,7 @@ def decode_access_token(token: str) -> dict:
         HTTPException: If token is invalid or expired
     """
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         return payload
     except JWTError:
         raise HTTPException(
@@ -183,7 +195,7 @@ async def get_optional_current_user(
     token = credentials.credentials
 
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         user_id: str = payload.get("sub")
         if user_id is None:
             return None

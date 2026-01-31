@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './views/Dashboard';
 import Triage from './views/Triage';
 import AssessmentView from './views/AssessmentView';
 import EscalationView from './views/EscalationView';
 import LoginView from './views/LoginView';
+import DevCenter from './views/DevCenter';
+import PreferenceView from './views/PreferenceView';
 import NotificationBell from './components/NotificationBell';
+import AIReviewDashboard from './components/AIReviewDashboard';
 import { useLiveSignals } from './hooks/useLiveSignals';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
@@ -66,6 +69,19 @@ const EscalationIcon = () => (
   </svg>
 );
 
+const DevCenterIcon = () => (
+  <svg className="w-6 h-6 transition-transform group-hover:rotate-45" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+  </svg>
+);
+
+const AITrainIcon = () => (
+  <svg className="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+  </svg>
+);
+
 const LogoutIcon = () => (
   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -77,6 +93,7 @@ function AppContent() {
   const location = useLocation();
   const { signals } = useLiveSignals({ pollIntervalMs: 30000 });
   const { user, logout } = useAuth();
+  const [aiActive, setAiActive] = useState(false);
 
   const criticalCount = useMemo(
     () => signals.filter((s) => (s.priority_score ?? 0) >= 85).length,
@@ -87,11 +104,38 @@ function AppContent() {
     [signals],
   );
 
+  useEffect(() => {
+    const checkAI = async () => {
+      try {
+        // Use the backend's health/ready endpoint which includes pandemiq status
+        const healthUrl = import.meta.env.VITE_API_BASE_URL
+          ? `${import.meta.env.VITE_API_BASE_URL}/api/v1/health/ready`
+          : '/api/v1/health/ready';
+        const res = await fetch(healthUrl);
+        if (res.ok) {
+          const data = await res.json();
+          // Check if pandemiq service is healthy
+          setAiActive(data?.checks?.pandemiq?.status === 'healthy');
+        } else {
+          setAiActive(false);
+        }
+      } catch {
+        setAiActive(false);
+      }
+    };
+    checkAI();
+    const interval = setInterval(checkAI, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const activeView = useMemo(() => {
     const path = location.pathname;
     if (path.startsWith('/triage')) return 'triage';
     if (path.startsWith('/assessments')) return 'assessments';
     if (path.startsWith('/escalations')) return 'escalations';
+    if (path.startsWith('/ai-training')) return 'ai-training';
+    if (path.startsWith('/ai-review')) return 'ai-review';
+    if (path.startsWith('/dev-center')) return 'dev-center';
     return 'dashboard';
   }, [location.pathname]);
 
@@ -100,6 +144,9 @@ function AppContent() {
     { id: 'triage', label: 'TRIAGE', icon: <TriageIcon />, path: '/triage' },
     { id: 'assessments', label: 'ASSESSMENTS', icon: <AssessmentIcon />, path: '/assessments' },
     { id: 'escalations', label: 'ESCALATIONS', icon: <EscalationIcon />, path: '/escalations' },
+    { id: 'ai-review', label: 'AI REVIEW', icon: <AITrainIcon />, path: '/ai-review' },
+    { id: 'ai-training', label: 'AI TRAINING', icon: <AITrainIcon />, path: '/ai-training' },
+    { id: 'dev-center', label: 'DEV CENTER', icon: <DevCenterIcon />, path: '/dev-center' },
   ];
 
   return (
@@ -138,8 +185,8 @@ function AppContent() {
               {user?.full_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'U'}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-bold text-white truncate">{user?.full_name || 'User'}</p>
-              <p className="text-[8px] text-slate-500 uppercase font-black truncate">{user?.role || 'Analyst'}</p>
+              <p className="text-[10px] font-bold text-white truncate" title={user?.full_name || 'User'}>{user?.full_name || 'User'}</p>
+              <p className="text-[8px] text-slate-500 uppercase font-black truncate" title={user?.role || 'Analyst'}>{user?.role || 'Analyst'}</p>
             </div>
           </div>
           <button
@@ -157,15 +204,24 @@ function AppContent() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,_rgba(0,242,255,0.05)_0%,_transparent_50%)] pointer-events-none"></div>
 
         <header className="flex justify-between items-center mb-10 relative z-50">
-          <div>
-            <h2 className="text-2xl font-black text-white tracking-widest uppercase mb-1">{activeView}</h2>
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-ghi-teal shadow-[0_0_8px_#00F2FF]"></div>
-              <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Neural Link: <span className="text-ghi-teal">Active</span></p>
+          <div className="flex items-center gap-6">
+            <h2 className="text-2xl font-black text-white tracking-widest uppercase">{activeView}</h2>
+            <div className={`px-5 py-2.5 glass-panel rounded-xl flex items-center gap-3 transition-all cursor-pointer ${aiActive
+              ? 'border-ghi-teal/20 hover:border-ghi-teal/50'
+              : 'border-slate-700/20 hover:border-slate-700/50'
+              }`}>
+              <div className={`w-2 h-2 rounded-full ${aiActive
+                ? 'bg-ghi-teal shadow-[0_0_10px_#00F2FF] animate-pulse'
+                : 'bg-slate-600'
+                }`}></div>
+              <div>
+                <p className="text-[10px] font-black text-white leading-none">AI {aiActive ? 'ACTIVE' : 'OFFLINE'}</p>
+                <p className="text-[8px] text-slate-500 font-bold uppercase mt-1">Neural Link</p>
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-6 items-center">
+          <div className="flex gap-6 items-center flex-wrap">
             <div className="px-5 py-2.5 glass-panel rounded-xl flex items-center gap-3 border-ghi-critical/20 group cursor-pointer hover:border-ghi-critical/50 transition-all">
               <div className="w-2 h-2 rounded-full bg-ghi-critical pulse-critical shadow-[0_0_10px_#FF3131]"></div>
               <div>
@@ -192,6 +248,9 @@ function AppContent() {
             <Route path="/assessments" element={<AssessmentView />} />
             <Route path="/assessments/:signalId" element={<AssessmentView />} />
             <Route path="/escalations" element={<EscalationView />} />
+            <Route path="/ai-training" element={<PreferenceView />} />
+            <Route path="/ai-review" element={<AIReviewDashboard />} />
+            <Route path="/dev-center" element={<DevCenter />} />
           </Routes>
         </div>
       </main>
