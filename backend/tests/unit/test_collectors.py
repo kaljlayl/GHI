@@ -11,14 +11,14 @@ class TestBaseCollector:
 
     def test_collector_has_source_name(self):
         """All collectors should have a SOURCE_NAME attribute."""
-        from app.services.beacon_collector import BeaconCollector
+        from app.services.epidemic_signal_harvester import EpidemicSignalHarvester
         from app.services.promed_collector import ProMEDCollector
         from app.services.who_don_collector import WHODONCollector
         from app.services.ecdc_collector import ECDCCollector
         from app.services.cdc_nndss_collector import CDCNNDSSCollector
 
         collectors = [
-            BeaconCollector,
+            EpidemicSignalHarvester,
             ProMEDCollector,
             WHODONCollector,
             ECDCCollector,
@@ -31,7 +31,7 @@ class TestBaseCollector:
             assert len(collector_class.SOURCE_NAME) > 0
 
 
-class TestBeaconCollector:
+class TestEpidemicSignalHarvester:
     """Tests for WHO Beacon collector."""
 
     @pytest.fixture
@@ -42,8 +42,8 @@ class TestBeaconCollector:
     @pytest.fixture
     def collector(self, mock_db):
         """Create a BeaconCollector instance."""
-        from app.services.beacon_collector import BeaconCollector
-        return BeaconCollector(mock_db)
+        from app.services.epidemic_signal_harvester import EpidemicSignalHarvester
+        return EpidemicSignalHarvester(mock_db)
 
     def test_collector_initialization(self, collector):
         """Collector should initialize correctly."""

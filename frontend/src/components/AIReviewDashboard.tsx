@@ -10,11 +10,25 @@ interface AIResult {
     location: string;
     cases: number;
     deaths: number;
+    description: string | null;  // Original signal description
     ai_summary: string | null;
     ai_risk_score: number | null;
     ai_confidence: number | null;
     ai_classification: string | null;
     ai_suggested_actions: string[] | null;
+    ai_disease_progression: {
+        current_phase?: string;
+        expected_trend?: string;
+        timeline_estimate?: string;
+        peak_estimate?: string;
+    } | null;
+    ai_recommendations: {
+        immediate_actions?: string[];
+        short_term?: string[];
+        monitoring_priorities?: string[];
+        resource_needs?: string[];
+    } | null;
+    ai_risk_factors: string[] | null;
     ai_analysis_status: string;
     ai_review_notes: string | null;
     ai_last_processed_at: string | null;
@@ -358,20 +372,66 @@ export default function AIReviewDashboard() {
                                     {/* Expanded View */}
                                     {selectedResult?.id === result.id && (
                                         <div className="mt-6 pt-6 border-t border-slate-700/50 space-y-4" onClick={(e) => e.stopPropagation()}>
-                                            {/* AI Suggested Actions */}
-                                            {result.ai_suggested_actions && result.ai_suggested_actions.length > 0 && (
-                                                <div>
-                                                    <h4 className="text-sm font-medium text-slate-400 mb-2">Suggested Actions</h4>
-                                                    <ul className="space-y-1">
-                                                        {result.ai_suggested_actions.map((action, idx) => (
-                                                            <li key={idx} className="text-slate-300 flex items-start gap-2">
-                                                                <span className="text-cyan-400">→</span>
-                                                                {action}
-                                                            </li>
-                                                        ))}
-                                                    </ul>
+
+                                            {/* Original Signal Info (from source) */}
+                                            {result.description && (
+                                                <div className="bg-slate-900/50 border border-slate-700/50 rounded-lg p-4">
+                                                    <h4 className="text-sm font-semibold text-slate-400 mb-2 flex items-center gap-2">
+                                                        📄 Original Signal
+                                                    </h4>
+                                                    <p className="text-slate-300 text-sm whitespace-pre-wrap">{result.description}</p>
                                                 </div>
                                             )}
+
+                                            {/* AI Triage Summary - Simple Box */}
+                                            <div className="bg-gradient-to-br from-cyan-900/20 to-blue-900/20 border border-cyan-500/30 rounded-xl p-4">
+                                                <h4 className="text-sm font-bold text-cyan-400 mb-3 flex items-center gap-2">
+                                                    🤖 AI Triage
+                                                    {result.ai_risk_score !== null && (
+                                                        <span className={`ml-2 px-2 py-0.5 rounded text-xs ${result.ai_risk_score >= 90 ? 'bg-red-500/30 text-red-300' :
+                                                                result.ai_risk_score >= 70 ? 'bg-orange-500/30 text-orange-300' :
+                                                                    result.ai_risk_score >= 50 ? 'bg-yellow-500/30 text-yellow-300' :
+                                                                        'bg-emerald-500/30 text-emerald-300'
+                                                            }`}>
+                                                            Risk: {result.ai_risk_score}
+                                                        </span>
+                                                    )}
+                                                    {result.ai_confidence !== null && result.ai_confidence > 0 && (
+                                                        <span className={`text-xs font-normal ${getConfidenceColor(result.ai_confidence)}`}>
+                                                            ({(result.ai_confidence * 100).toFixed(0)}% confidence)
+                                                        </span>
+                                                    )}
+                                                </h4>
+
+                                                {/* AI Summary */}
+                                                {result.ai_summary && (
+                                                    <p className="text-slate-200 text-sm mb-3">{result.ai_summary}</p>
+                                                )}
+
+                                                {/* Suggested Actions */}
+                                                {result.ai_suggested_actions && result.ai_suggested_actions.length > 0 && (
+                                                    <div className="mt-3 pt-3 border-t border-slate-700/50">
+                                                        <h5 className="text-xs font-medium text-slate-400 mb-2">Suggested Actions:</h5>
+                                                        <ul className="space-y-1">
+                                                            {result.ai_suggested_actions.map((action, idx) => (
+                                                                <li key={idx} className="text-slate-300 flex items-start gap-2 text-sm">
+                                                                    <span className="text-cyan-400">→</span>
+                                                                    {action}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                )}
+
+                                                {/* Show 0% confidence warning */}
+                                                {result.ai_confidence === 0 && (
+                                                    <div className="mt-3 pt-3 border-t border-slate-700/50">
+                                                        <p className="text-amber-400 text-xs">
+                                                            ⚠️ AI parsing failed - manual review required
+                                                        </p>
+                                                    </div>
+                                                )}
+                                            </div>
 
                                             {/* Review Notes */}
                                             {result.ai_review_notes && (

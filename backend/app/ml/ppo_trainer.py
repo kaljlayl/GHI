@@ -2,7 +2,7 @@
 PPO Trainer Wrapper for RLHF
 
 Implements Proximal Policy Optimization for fine-tuning
-PandemIQ-Llama using reward signals from the reward model.
+PandIQ-Llama using reward signals from the reward model.
 """
 
 import logging
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 class PPOTrainerWrapper:
     """
-    Wrapper around TRL's PPOTrainer for fine-tuning PandemIQ-Llama.
+    Wrapper around TRL's PPOTrainer for fine-tuning PandIQ-Llama.
     """
 
     def __init__(

@@ -18,7 +18,7 @@ export default function AIStatusCard() {
         const data = await response.json();
         setStatus({
           is_active: true,
-          model_name: data.model || 'PandemIQ-Llama',
+          model_name: data.model || 'PandIQ-Llama',
           last_check: new Date().toISOString(),
         });
       } else {
@@ -63,11 +63,10 @@ export default function AIStatusCard() {
         <div className="flex items-center gap-3">
           {/* Pulsing indicator dot */}
           <div
-            className={`w-2.5 h-2.5 rounded-full ${
-              status.is_active
+            className={`w-2.5 h-2.5 rounded-full ${status.is_active
                 ? 'bg-ghi-teal shadow-[0_0_8px_#00F2FF] animate-pulse'
                 : 'bg-slate-600'
-            }`}
+              }`}
           ></div>
 
           {/* Status text */}
@@ -91,18 +90,17 @@ export default function AIStatusCard() {
         className={`
           w-full py-2 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider
           transition-all duration-300 relative z-10
-          ${
-            status.is_active
-              ? 'bg-ghi-critical/20 border border-ghi-critical/50 text-ghi-critical hover:bg-ghi-critical/30 hover:shadow-[0_0_12px_rgba(255,71,87,0.3)]'
-              : 'bg-ghi-teal/20 border border-ghi-teal/50 text-ghi-teal hover:bg-ghi-teal/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
+          ${status.is_active
+            ? 'bg-ghi-critical/20 border border-ghi-critical/50 text-ghi-critical hover:bg-ghi-critical/30 hover:shadow-[0_0_12px_rgba(255,71,87,0.3)]'
+            : 'bg-ghi-teal/20 border border-ghi-teal/50 text-ghi-teal hover:bg-ghi-teal/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
           }
         `}
       >
         {toggling
           ? 'CHECKING...'
           : status.is_active
-          ? 'AI ENABLED'
-          : 'AI DISABLED'}
+            ? 'AI ENABLED'
+            : 'AI DISABLED'}
       </button>
     </div>
   );

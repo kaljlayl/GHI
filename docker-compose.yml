@@ -11,7 +11,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -26,24 +26,24 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - ghi-network
 
-  pandemiq:
+  pandiq-ai:
     build:
-      context: ./services/pandemiq-service
-    container_name: ghi-pandemiq
+      context: ./services/PandIQ_AI
+    container_name: ghi-pandiq-ai
     environment:
-      QUANTIZATION: ${PANDEMIQ_QUANTIZATION:-4bit}
-      MODEL_NAME: ${PANDEMIQ_MODEL_NAME:-Paschalidis-NOC-Lab/PandemIQ-Llama}
-      DEVICE: ${PANDEMIQ_DEVICE:-cuda}
-      # GPU Memory limit - use max 50% of GPU memory
-      PYTORCH_CUDA_ALLOC_CONF: "max_split_size_mb:512"
-      CUDA_MEMORY_FRACTION: "0.5"
+      QUANTIZATION: ${PANDIQ_QUANTIZATION:-4bit}
+      MODEL_NAME: ${PANDIQ_MODEL_NAME:-meta-llama/Llama-3.1-8B-Instruct}
+      DEVICE: ${PANDIQ_DEVICE:-cuda}
+      # GPU Memory - increased to 70% with fragmentation prevention
+      PYTORCH_CUDA_ALLOC_CONF: "max_split_size_mb:512,expandable_segments:True"
+      CUDA_MEMORY_FRACTION: "0.7"
       # RLHF Training directories
       ADAPTERS_DIR: /app/models/adapters
       REWARD_MODELS_DIR: /app/models/reward
@@ -51,10 +51,10 @@ services:
     ports:
       - "8001:8001"
     volumes:
-      - pandemiq_models:/app/models
-      - pandemiq_cache:/root/.cache/huggingface
-      - pandemiq_adapters:/app/models/adapters
-      - pandemiq_reward:/app/models/reward
+      - pandiq_models:/app/models
+      - pandiq_cache:/root/.cache/huggingface
+      - pandiq_adapters:/app/models/adapters
+      - pandiq_reward:/app/models/reward
     deploy:
       resources:
         limits:
@@ -63,16 +63,15 @@ services:
           devices:
             - driver: nvidia
               count: all
-              capabilities: [gpu]
+              capabilities: [ gpu ]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:8001/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 120s
     networks:
       - ghi-network
-
 
   backend:
     build:
@@ -81,7 +80,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-ghi_surveillance}}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      PANDEMIQ_URL: ${PANDEMIQ_SERVICE_URL:-http://pandemiq:8001}
+      PANDIQ_URL: ${PANDIQ_SERVICE_URL:-http://pandiq-ai:8001}
       ENABLE_AI_ANALYSIS: ${ENABLE_AI_ANALYSIS:-1}
       # Data collectors - enable/disable polling
       ENABLE_BEACON_POLLING: ${ENABLE_BEACON_POLLING:-1}
@@ -100,7 +99,7 @@ services:
       - ./backend:/app
       - backend_logs:/app/logs
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -121,13 +120,13 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  pandemiq_models:
-  pandemiq_cache:
-  pandemiq_adapters:    # Trained LoRA adapters
-  pandemiq_reward:      # Trained reward models
+  pandiq_models:
+  pandiq_cache:
+  pandiq_adapters: # Trained LoRA adapters
+  pandiq_reward: # Trained reward models
   backend_logs:
+
 
 networks:
   ghi-network:
     driver: bridge
-

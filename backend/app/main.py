@@ -33,7 +33,7 @@ from app.middleware import setup_rate_limiting
 from app.exceptions import setup_exception_handlers
 
 # Import all collectors
-from app.services.beacon_collector import BeaconCollector
+from app.services.epidemic_signal_harvester import EpidemicSignalHarvester
 from app.services.promed_collector import ProMEDCollector
 from app.services.who_don_collector import WHODONCollector
 from app.services.ecdc_collector import ECDCCollector
@@ -71,7 +71,7 @@ app.add_middleware(
 
 # Collector registry: (CollectorClass, env_enabled_key, poll_interval_env_key, default_interval_minutes)
 COLLECTOR_REGISTRY: List[Tuple[Type, str, str, int]] = [
-    (BeaconCollector, "ENABLE_BEACON_POLLING", "BEACON_POLL_INTERVAL_MINUTES", 15),
+    (EpidemicSignalHarvester, "ENABLE_BEACON_POLLING", "BEACON_POLL_INTERVAL_MINUTES", 15),
     (ProMEDCollector, "ENABLE_PROMED_POLLING", "PROMED_POLL_INTERVAL_MINUTES", 60),
     (WHODONCollector, "ENABLE_WHO_DON_POLLING", "WHO_DON_POLL_INTERVAL_MINUTES", 120),
     (ECDCCollector, "ENABLE_ECDC_POLLING", "ECDC_POLL_INTERVAL_MINUTES", 240),

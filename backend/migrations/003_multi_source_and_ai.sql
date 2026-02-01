@@ -32,7 +32,7 @@ COMMENT ON TABLE signals IS 'Disease outbreak signals from multiple sources with
 COMMENT ON COLUMN signals.source IS 'Data source identifier: WHO Beacon, WHO DON, ReliefWeb, ProMED, Outbreak.info, CDC NNDSS';
 COMMENT ON COLUMN signals.location_hash IS 'SHA-256 hash for deduplication across sources';
 COMMENT ON COLUMN signals.ai_summary IS 'AI-generated summary of the signal';
-COMMENT ON COLUMN signals.ai_risk_score IS 'AI-generated risk score 0-100 from PandemIQ analysis';
+COMMENT ON COLUMN signals.ai_risk_score IS 'AI-generated risk score 0-100 from PandIQ analysis';
 COMMENT ON COLUMN signals.ai_confidence IS 'AI model confidence 0.00-1.00';
 COMMENT ON COLUMN signals.ai_classification IS 'AI risk classification: Critical, High, Medium, Low';
 COMMENT ON COLUMN signals.ai_suggested_actions IS 'JSON array of AI-recommended actions';

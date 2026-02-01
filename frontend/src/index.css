@@ -268,13 +268,25 @@ body {
 }
 
 @keyframes sparkle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.6;
+  }
 }
 
 /* AI Tooltip */
 .ai-tooltip {
   position: relative;
+  z-index: 1;
+}
+
+.ai-tooltip:hover {
+  z-index: 9999;
 }
 
 .ai-tooltip-content {
@@ -293,9 +305,10 @@ body {
   opacity: 0;
   visibility: hidden;
   transition: all 0.2s ease;
-  z-index: 100;
+  z-index: 9999;
   border: 1px solid rgba(0, 242, 255, 0.2);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(0, 242, 255, 0.1);
+  pointer-events: none;
 }
 
 /* Tooltip positioning for elements near right edge */
@@ -311,6 +324,7 @@ body {
   opacity: 1;
   visibility: visible;
   bottom: calc(100% + 8px);
+  pointer-events: auto;
 }
 
 /* AI Auto-Fill Button */
@@ -355,7 +369,9 @@ body {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* AI Suggested Field Indicator */
@@ -389,6 +405,15 @@ body {
 }
 
 @keyframes pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.2); opacity: 0.7; }
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
 }

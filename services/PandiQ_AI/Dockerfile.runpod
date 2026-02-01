@@ -1,0 +1,50 @@
+# RunPod Dockerfile for Digital IHR Officer Pipeline
+# Dual-Model: DeepSeek (reasoning) + Llama (classification)
+
+FROM runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    git-lfs \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Initialize git-lfs
+RUN git lfs install
+
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install additional RunPod requirements
+RUN pip install --no-cache-dir \
+    runpod \
+    uvicorn \
+    fastapi
+
+# Copy application code
+COPY app/ ./app/
+COPY runpod_server.py .
+
+# Create model directories
+RUN mkdir -p /models/Llama-3.1-8B-Instruct /models/DeepSeek-R1-Distill-Llama-8B
+
+# Environment variables
+ENV STUDENT_MODEL_PATH=/models/Llama-3.1-8B-Instruct
+ENV TEACHER_MODEL_PATH=/models/DeepSeek-R1-Distill-Llama-8B
+ENV QUANTIZATION=4bit
+ENV CUDA_MEMORY_FRACTION=0.7
+ENV PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:512,expandable_segments:True
+
+# Expose port for FastAPI
+EXPOSE 8001
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=300s --retries=3 \
+    CMD curl -f http://localhost:8001/health || exit 1
+
+# Entry point
+CMD ["python", "runpod_server.py"]

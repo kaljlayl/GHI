@@ -1,0 +1,82 @@
+
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Validation Report - val_20260201_113813_680ffed2</title>
+            <style>
+                body { font-family: sans-serif; margin: 2rem; background: #f5f5f5; }
+                .container { max-width: 1200px; margin: 0 auto; background: white; padding: 2rem; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+                .header { border-bottom: 2px solid #eee; padding-bottom: 1rem; margin-bottom: 2rem; }
+                .section { margin-bottom: 2rem; padding: 1rem; background: #fff; border: 1px solid #eee; }
+                .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+                .metric-card { background: #f8f9fa; padding: 1rem; text-align: center; border-radius: 4px; }
+                .metric-card h3 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: #666; }
+                .metric-card .value { font-size: 1.5rem; font-weight: bold; color: #333; }
+                .data-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+                .data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                .data-table th { background-color: #f2f2f2; }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>Validation Report</h1>
+                    <p>Run ID: val_20260201_113813_680ffed2</p>
+                    <p>Date: 2026-02-01T08:38:13.470072+00:00</p>
+                    <p>Model: Unknown</p>
+                    <p>Samples: 25</p>
+                </div>
+                
+                
+            <div class="section">
+                <h2>Classification Metrics</h2>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <h3>Accuracy</h3>
+                        <div class="value">30.0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <h3>F1 Score (Macro)</h3>
+                        <div class="value">16.7%</div>
+                    </div>
+                </div>
+                
+                <h3>Confusion Matrix</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>True \ Pred</th>
+                            <th>outbreak</th><th>pending_review</th><th>public_health_event</th><th>rumor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><b>outbreak</b></td><td>3</td><td>2</td><td>0</td><td>1</td></tr><tr><td><b>pending_review</b></td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><b>public_health_event</b></td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td><b>rumor</b></td><td>0</td><td>3</td><td>0</td><td>0</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+                
+            <div class="section">
+                <h2>Priority Score Metrics</h2>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <h3>MAE</h3>
+                        <div class="value">71.20</div>
+                    </div>
+                    <div class="metric-card">
+                        <h3>RMSE</h3>
+                        <div class="value">75.51</div>
+                    </div>
+                    <div class="metric-card">
+                        <h3>Correlation</h3>
+                        <div class="value">-0.53</div>
+                    </div>
+                </div>
+            </div>
+            
+                
+                
+            </div>
+        </body>
+        </html>
+        

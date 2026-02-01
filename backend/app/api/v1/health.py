@@ -48,8 +48,8 @@ async def check_redis() -> Dict[str, Any]:
         return {"status": "unhealthy", "error": str(e)}
 
 
-async def check_pandemiq() -> Dict[str, Any]:
-    """Check PandemIQ AI service connectivity."""
+async def check_pandiq() -> Dict[str, Any]:
+    """Check PandIQ AI service connectivity."""
     if not settings.enable_ai_analysis:
         return {"status": "disabled", "reason": "AI analysis disabled"}
 
@@ -57,7 +57,7 @@ async def check_pandemiq() -> Dict[str, Any]:
         async with httpx.AsyncClient() as client:
             start = datetime.utcnow()
             response = await client.get(
-                f"{settings.pandemiq_url}/health",
+                f"{settings.pandiq_url}/health",
                 timeout=5.0
             )
             latency = (datetime.utcnow() - start).total_seconds() * 1000
@@ -72,7 +72,7 @@ async def check_pandemiq() -> Dict[str, Any]:
     except httpx.TimeoutException:
         return {"status": "unhealthy", "error": "Timeout"}
     except Exception as e:
-        logger.error(f"PandemIQ health check failed: {e}")
+        logger.error(f"PandIQ health check failed: {e}")
         return {"status": "unhealthy", "error": str(e)}
 
 
@@ -110,8 +110,8 @@ async def readiness_check(db: Session = Depends(get_db)):
     # Check Redis (non-critical, degraded mode possible)
     checks["redis"] = await check_redis()
 
-    # Check PandemIQ (non-critical if AI disabled)
-    checks["pandemiq"] = await check_pandemiq()
+    # Check PandIQ (non-critical if AI disabled)
+    checks["pandiq"] = await check_pandiq()
 
     # Determine overall status
     critical_healthy = checks["database"]["status"] == "healthy"
@@ -153,8 +153,8 @@ async def detailed_health_check(db: Session = Depends(get_db)):
     if checks["redis"]["status"] == "healthy":
         checks["redis"]["blacklist_stats"] = get_blacklist_stats()
 
-    # PandemIQ check
-    checks["pandemiq"] = await check_pandemiq()
+    # PandIQ check
+    checks["pandiq"] = await check_pandiq()
 
     # Configuration status
     config_status = {

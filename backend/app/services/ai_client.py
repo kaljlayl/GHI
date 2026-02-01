@@ -139,15 +139,15 @@ class CircuitBreaker:
 
 
 class AIClient:
-    """Client for PandemIQ AI service."""
+    """Client for PandIQ AI service."""
 
     _circuit_breaker = CircuitBreaker()
     _enabled = True
 
     def __init__(self, db: Session):
         self.db = db
-        self.base_url = os.getenv("PANDEMIQ_SERVICE_URL", "http://pandemiq:8001")
-        self.timeout = float(os.getenv("PANDEMIQ_TIMEOUT", "30.0"))
+        self.base_url = os.getenv("PANDIQ_SERVICE_URL", "http://pandiq-ai:8001")
+        self.timeout = float(os.getenv("PANDIQ_TIMEOUT", "30.0"))
 
     @classmethod
     def is_available(cls) -> bool:
@@ -261,6 +261,9 @@ class AIClient:
         signal.ai_confidence = result.get("confidence")
         signal.ai_classification = result.get("classification")
         signal.ai_suggested_actions = result.get("suggested_actions")
+        signal.ai_disease_progression = result.get("disease_progression")
+        signal.ai_recommendations = result.get("recommendations")
+        signal.ai_risk_factors = result.get("risk_factors")
         signal.ai_last_processed_at = datetime.datetime.utcnow()
         signal.ai_processing_error = None
         

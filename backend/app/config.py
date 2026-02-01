@@ -36,10 +36,10 @@ class Settings(BaseSettings):
         description="JWT token expiration time in minutes"
     )
 
-    # AI Service (PandemIQ)
-    pandemiq_url: str = Field(
+    # AI Service (PandIQ)
+    pandiq_url: str = Field(
         default="http://localhost:8001",
-        description="PandemIQ AI service URL"
+        description="PandIQ AI service URL"
     )
     enable_ai_analysis: bool = Field(
         default=True,

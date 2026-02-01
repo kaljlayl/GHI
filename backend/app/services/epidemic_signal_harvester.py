@@ -28,7 +28,7 @@ PHONE_RE = re.compile(r"\b(?:\+?\d[\d\s().-]{6,}\d)\b")
 DROP_KEYWORDS = {"name", "email", "phone", "mobile", "contact", "address", "patient", "reporter"}
 
 
-class BeaconCollector:
+class EpidemicSignalHarvester:
     """
     Collector for WHO Beacon disease events.
 
@@ -59,10 +59,10 @@ class BeaconCollector:
         if not force and self._should_skip_poll():
             return 0
 
-        BeaconCollector._sync_in_progress = True
+        EpidemicSignalHarvester._sync_in_progress = True
         try:
             logger.info("Polling WHO Beacon via scraper service...")
-            BeaconCollector._last_sync_at = datetime.datetime.now(datetime.timezone.utc)
+            EpidemicSignalHarvester._last_sync_at = datetime.datetime.now(datetime.timezone.utc)
             events = await self._scrape_events()
             normalized = await self._normalize_events(events)
 
@@ -83,15 +83,15 @@ class BeaconCollector:
             self.db.commit()  # Persist AI results
             logger.info("Poll complete. Found %s new signals.", new_count)
 
-            BeaconCollector._last_sync_count = new_count
-            BeaconCollector._last_sync_error = None
+            EpidemicSignalHarvester._last_sync_count = new_count
+            EpidemicSignalHarvester._last_sync_error = None
             return new_count
         except Exception as e:
-            BeaconCollector._last_sync_error = str(e)
+            EpidemicSignalHarvester._last_sync_error = str(e)
             logger.error(f"Beacon sync failed: {e}")
             raise
         finally:
-            BeaconCollector._sync_in_progress = False
+            EpidemicSignalHarvester._sync_in_progress = False
 
     async def _scrape_events(self) -> List[Dict[str, Any]]:
         html = await self._fetch_beacon_html()
@@ -432,7 +432,7 @@ class BeaconCollector:
 
     def _get_last_sync_at(self) -> Optional[datetime.datetime]:
         last_db = self.db.query(func.max(Signal.last_beacon_sync)).scalar()
-        last_mem = BeaconCollector._last_sync_at
+        last_mem = EpidemicSignalHarvester._last_sync_at
         if last_db and last_mem:
             return max(last_db, last_mem)
         return last_db or last_mem
@@ -447,10 +447,10 @@ class BeaconCollector:
 
         return {
             "source": self.SOURCE_NAME,
-            "is_active": BeaconCollector._sync_in_progress,
+            "is_active": EpidemicSignalHarvester._sync_in_progress,
             "last_sync_at": last_sync,
-            "last_sync_error": BeaconCollector._last_sync_error,
-            "last_sync_count": BeaconCollector._last_sync_count,
+            "last_sync_error": EpidemicSignalHarvester._last_sync_error,
+            "last_sync_count": EpidemicSignalHarvester._last_sync_count,
             "next_allowed_sync_at": next_allowed,
             "can_sync_now": not self._should_skip_poll(),
         }

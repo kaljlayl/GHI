@@ -60,6 +60,10 @@ def main():
 
   
     tokenizer = AutoTokenizer.from_pretrained(config["model_path"], use_fast=False)
+    
+    # Set default chat template if missing (Llama 3 style)
+    if tokenizer.chat_template is None:
+        tokenizer.chat_template = "{% for message in messages %}{{'<|start_header_id|>' + message['role'] + '<|end_header_id|>\n\n' + message['content'] + '<|eot_id|>'}}{% endfor %}{% if add_generation_prompt %}{{ '<|start_header_id|>assistant<|end_header_id|>\n\n' }}{% endif %}"
     pad_token_str = "<|finetune_right_pad_id|>"
 
     if pad_token_str not in tokenizer.get_vocab():

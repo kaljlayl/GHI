@@ -10,7 +10,7 @@ from app.models.schemas_api import (
     MapDataResponse, MapMarker, HeatmapPoint, ScraperStatusResponse,
     AIAnalysisRequest, AIAnalysisResponse, AIHealthResponse
 )
-from app.services.beacon_collector import BeaconCollector
+from app.services.epidemic_signal_harvester import EpidemicSignalHarvester
 from app.services.ai_client import AIClient
 from app.auth import get_current_user
 from app.main import get_all_collector_statuses, poll_single_source, poll_all_sources
@@ -137,7 +137,7 @@ def get_map_data(
 @router.get("/scraper-status", response_model=ScraperStatusResponse)
 def get_scraper_status(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Get current scraper status for WHO Beacon (backward compatibility)"""
-    collector = BeaconCollector(db)
+    collector = EpidemicSignalHarvester(db)
     status = collector.get_status()
 
     return ScraperStatusResponse(
@@ -166,7 +166,7 @@ async def _run_beacon_poll_background():
     """Background task with its own DB session to avoid session lifecycle issues."""
     db = SessionLocal()
     try:
-        collector = BeaconCollector(db)
+        collector = EpidemicSignalHarvester(db)
         # force=True bypasses rate limit for manual polling
         await collector.fetch_and_process(force=True)
     finally:
@@ -177,7 +177,7 @@ async def _run_beacon_poll_background():
 async def poll_beacon(background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Manually trigger a Beacon poll in the background (backward compatibility)"""
     # Use request session only for status check
-    collector = BeaconCollector(db)
+    collector = EpidemicSignalHarvester(db)
     status = collector.get_status()
 
     if status['is_active']:
@@ -411,11 +411,15 @@ def get_recent_ai_results(
             "location": s.location,
             "cases": s.cases,
             "deaths": s.deaths,
+            "description": s.description,  # Original signal text
             "ai_summary": s.ai_summary,
             "ai_risk_score": s.ai_risk_score,
             "ai_confidence": float(s.ai_confidence) if s.ai_confidence else None,
             "ai_classification": s.ai_classification,
             "ai_suggested_actions": s.ai_suggested_actions,
+            "ai_disease_progression": s.ai_disease_progression,
+            "ai_recommendations": s.ai_recommendations,
+            "ai_risk_factors": s.ai_risk_factors,
             "ai_analysis_status": s.ai_analysis_status or "pending",
             "ai_review_notes": s.ai_review_notes,
             "ai_last_processed_at": s.ai_last_processed_at.isoformat() if s.ai_last_processed_at else None,

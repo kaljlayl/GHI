@@ -1,4 +1,4 @@
-"""FastAPI server for PandemIQ AI Service."""
+"""FastAPI server for PandIQ AI Service."""
 
 import asyncio
 import logging
@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.inference import PandemIQModel
+from app.inference import PandIQModel
 from app.models import AnalysisRequest, AnalysisResponse
 from app.rlhf_trainer import RLHFTrainer, PreferencePair, TrainingStatus
 
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="PandemIQ AI Service",
+    title="PandIQ AI Service",
     description="AI-powered pandemic intelligence with RLHF training support",
     version="2.0.0"
 )
@@ -79,11 +79,11 @@ class AdapterLoadRequest(BaseModel):
 
 @app.on_event("startup")
 async def load_model():
-    """Load the PandemIQ model on startup."""
+    """Load the PandIQ model on startup."""
     global model, rlhf_trainer
     try:
         logger.info("Starting model loading...")
-        model = PandemIQModel()
+        model = PandIQModel()
         rlhf_trainer = RLHFTrainer(model.model, model.tokenizer)
         logger.info("Model and RLHF trainer loaded successfully!")
     except Exception as e:
@@ -94,7 +94,7 @@ async def load_model():
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown."""
-    logger.info("Shutting down PandemIQ service...")
+    logger.info("Shutting down PandIQ service...")
 
 
 # === Health & Info Endpoints ===
@@ -103,7 +103,7 @@ async def shutdown_event():
 def root():
     """Root endpoint."""
     return {
-        "service": "PandemIQ AI Service",
+        "service": "PandIQ AI Service",
         "status": "running",
         "version": "2.0.0",
         "features": ["inference", "rlhf_training"]

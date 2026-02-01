@@ -183,6 +183,9 @@ backend/seed_*.py
 # Session management
 .loki/
 
+# Claude Code local settings
+.claude/
+
 # Windows null device files
 nul
 

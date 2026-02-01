@@ -99,7 +99,7 @@ def setup_log_capture():
     # Capture beacon collector logs specifically for scraper
     scraper_handler = DevToolsLogHandler("scraper")
     scraper_handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
-    logging.getLogger("app.services.beacon_collector").addHandler(scraper_handler)
+    logging.getLogger("app.services.epidemic_signal_harvester").addHandler(scraper_handler)
 
 
 setup_log_capture()
@@ -138,7 +138,7 @@ async def get_service_logs(
         return {"error": f"Unknown service: {service}. Valid: {valid_services}"}
 
     if service == "ai":
-        # AI logs need special handling - fetch from PandemIQ service
+        # AI logs need special handling - fetch from PandIQ service
         return {"error": "AI log streaming not yet implemented", "logs": []}
 
     return StreamingResponse(
@@ -164,26 +164,26 @@ async def get_logs_snapshot(
         return {"error": f"Unknown service: {service}", "logs": []}
 
     if service == "ai":
-        # Try to fetch AI logs from PandemIQ health endpoint
-        pandemiq_url = os.getenv("PANDEMIQ_URL", "http://pandemiq:8001")
+        # Try to fetch AI logs from PandIQ health endpoint
+        pandiq_url = os.getenv("PANDIQ_URL", "http://pandiq-ai:8001")
         try:
             async with httpx.AsyncClient(timeout=5) as client:
-                resp = await client.get(f"{pandemiq_url}/health")
+                resp = await client.get(f"{pandiq_url}/health")
                 if resp.status_code == 200:
                     return {
                         "service": "ai",
                         "logs": [
-                            f"[INFO] PandemIQ service is healthy",
+                            f"[INFO] PandIQ service is healthy",
                             f"[INFO] Health response: {resp.json()}",
                         ]
                     }
                 else:
                     return {
                         "service": "ai",
-                        "logs": [f"[WARNING] PandemIQ returned status {resp.status_code}"]
+                        "logs": [f"[WARNING] PandIQ returned status {resp.status_code}"]
                     }
         except Exception as e:
-            return {"service": "ai", "logs": [f"[ERROR] Cannot reach PandemIQ: {str(e)}"]}
+            return {"service": "ai", "logs": [f"[ERROR] Cannot reach PandIQ: {str(e)}"]}
 
     logs = LogBuffer.get_logs(service)
     return {"service": service, "logs": logs[-lines:]}
@@ -194,7 +194,7 @@ async def get_services_status(current_user: User = Depends(get_current_user)):
     """Get status of all services via health checks."""
     services = [
         {"name": "backend", "url": None, "description": "API Server"},
-        {"name": "ai", "url": os.getenv("PANDEMIQ_URL", "http://pandemiq:8001") + "/health", "description": "PandemIQ AI"},
+        {"name": "ai", "url": os.getenv("PANDIQ_URL", "http://pandiq-ai:8001") + "/health", "description": "PandIQ AI"},
         {"name": "postgres", "url": None, "description": "Database"},
         {"name": "redis", "url": None, "description": "Cache"},
     ]

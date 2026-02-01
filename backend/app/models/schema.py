@@ -51,12 +51,15 @@ class Signal(Base):
     geocode_source = Column(String(50))
     location_hash = Column(String(32), index=True)
 
-    # AI Analysis Fields (PandemIQ integration)
+    # AI Analysis Fields (PandIQ integration)
     ai_summary = Column(Text)  # AI-generated risk summary
     ai_risk_score = Column(Integer)  # 0-100 risk score
     ai_confidence = Column(Numeric(3, 2))  # 0.00-1.00 confidence level
     ai_classification = Column(String(50))  # "Critical", "High", "Medium", "Low"
     ai_suggested_actions = Column(JSON)  # ["action1", "action2", ...]
+    ai_disease_progression = Column(JSON)  # {current_phase, expected_trend, timeline_estimate, peak_estimate}
+    ai_recommendations = Column(JSON)  # {immediate_actions, short_term, monitoring_priorities, resource_needs}
+    ai_risk_factors = Column(JSON)  # ["risk1", "risk2", ...]
     ai_last_processed_at = Column(DateTime(timezone=True))  # Last AI analysis timestamp
     ai_processing_error = Column(Text)  # Error message if AI analysis failed
     ai_analysis_status = Column(String(30), default="pending")  # pending, completed, needs_review, failed
@@ -230,7 +233,7 @@ class ModelVersion(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     version = Column(String(50), nullable=False, unique=True)
     adapter_path = Column(String(255), nullable=False)  # Path to LoRA adapter
-    base_model = Column(String(100), default="Paschalidis-NOC-Lab/PandemIQ-Llama")
+    base_model = Column(String(100), default="meta-llama/Llama-3.1-8B-Instruct")
     training_samples = Column(Integer, default=0)  # Number of preference pairs used
     reward_score = Column(Numeric(5, 4))  # Average reward on validation set
     is_active = Column(Boolean, default=False)  # Currently active model

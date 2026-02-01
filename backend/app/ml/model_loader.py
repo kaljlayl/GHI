@@ -1,5 +1,5 @@
 """
-Model Loader for PandemIQ-Llama
+Model Loader for PandIQ-Llama
 
 Handles loading the base model, tokenizer, and LoRA adapters.
 """
@@ -16,14 +16,14 @@ from peft import PeftModel, LoraConfig, get_peft_model
 logger = logging.getLogger(__name__)
 
 # Default model configuration
-DEFAULT_MODEL_ID = "Paschalidis-NOC-Lab/PandemIQ-Llama"
+DEFAULT_MODEL_ID = "meta-llama/Llama-3.1-8B-Instruct"
 MODELS_DIR = Path(os.getenv("MODELS_DIR", "./models"))
 ADAPTERS_DIR = MODELS_DIR / "adapters"
 
 
 class ModelLoader:
     """
-    Manages loading and switching between PandemIQ-Llama base and fine-tuned models.
+    Manages loading and switching between PandIQ-Llama base and fine-tuned models.
     """
 
     _instance = None
@@ -45,7 +45,7 @@ class ModelLoader:
         device_map: str = "auto"
     ) -> Tuple[AutoModelForCausalLM, AutoTokenizer]:
         """
-        Load PandemIQ-Llama model and tokenizer.
+        Load PandIQ-Llama model and tokenizer.
 
         Args:
             adapter_name: Optional LoRA adapter to load
@@ -69,7 +69,7 @@ class ModelLoader:
         device_map: str
     ):
         """Internal method to load the model."""
-        logger.info(f"Loading PandemIQ-Llama model...")
+        logger.info(f"Loading PandIQ-Llama model...")
 
         # Configure quantization
         quantization_config = None
