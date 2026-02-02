@@ -473,7 +473,7 @@ const DevCenter = () => {
         </div>
         <div className="relative">
           <Terminal
-            title="PandemIQ AI"
+            title="PandiQ AI"
             service="ai"
             color="purple"
             icon={<AIIcon />}

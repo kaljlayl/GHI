@@ -194,7 +194,8 @@ export const getCollectorsStatus = async (): Promise<{ collectors: Record<string
 };
 
 // ============== RLHF / Preference API ==============
-
+// TODO: Re-enable RLHF/Preference API when AI features are added back
+/*
 export type PreferencePair = {
   id: string;
   signal_id: string;
@@ -363,3 +364,4 @@ export const startPPOTraining = async (
   });
   return handleResponse<{ job_id: string; status: string; reward_model_version: string }>(response);
 };
+*/

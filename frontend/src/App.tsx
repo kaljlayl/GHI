@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './views/Dashboard';
 import Triage from './views/Triage';
@@ -6,9 +6,7 @@ import AssessmentView from './views/AssessmentView';
 import EscalationView from './views/EscalationView';
 import LoginView from './views/LoginView';
 import DevCenter from './views/DevCenter';
-import PreferenceView from './views/PreferenceView';
 import NotificationBell from './components/NotificationBell';
-import AIReviewDashboard from './components/AIReviewDashboard';
 import { useLiveSignals } from './hooks/useLiveSignals';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
@@ -76,11 +74,12 @@ const DevCenterIcon = () => (
   </svg>
 );
 
-const AITrainIcon = () => (
-  <svg className="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-  </svg>
-);
+// TODO: Re-add AI Training icon when AI features are re-enabled
+// const AITrainIcon = () => (
+//   <svg className="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+//     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+//   </svg>
+// );
 
 const LogoutIcon = () => (
   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -93,7 +92,9 @@ function AppContent() {
   const location = useLocation();
   const { signals } = useLiveSignals({ pollIntervalMs: 30000 });
   const { user, logout } = useAuth();
-  const [aiActive, setAiActive] = useState(false);
+
+  // TODO: Re-add AI status check when AI features are re-enabled
+  // const [aiActive, setAiActive] = useState(false);
 
   const criticalCount = useMemo(
     () => signals.filter((s) => (s.priority_score ?? 0) >= 85).length,
@@ -104,37 +105,37 @@ function AppContent() {
     [signals],
   );
 
-  useEffect(() => {
-    const checkAI = async () => {
-      try {
-        // Use the backend's health/ready endpoint which includes pandemiq status
-        const healthUrl = import.meta.env.VITE_API_BASE_URL
-          ? `${import.meta.env.VITE_API_BASE_URL}/api/v1/health/ready`
-          : '/api/v1/health/ready';
-        const res = await fetch(healthUrl);
-        if (res.ok) {
-          const data = await res.json();
-          // Check if pandemiq service is healthy
-          setAiActive(data?.checks?.pandemiq?.status === 'healthy');
-        } else {
-          setAiActive(false);
-        }
-      } catch {
-        setAiActive(false);
-      }
-    };
-    checkAI();
-    const interval = setInterval(checkAI, 30000);
-    return () => clearInterval(interval);
-  }, []);
+  // TODO: Re-add AI health check when AI features are re-enabled
+  // useEffect(() => {
+  //   const checkAI = async () => {
+  //     try {
+  //       const healthUrl = import.meta.env.VITE_API_BASE_URL
+  //         ? `${import.meta.env.VITE_API_BASE_URL}/api/v1/health/ready`
+  //         : '/api/v1/health/ready';
+  //       const res = await fetch(healthUrl);
+  //       if (res.ok) {
+  //         const data = await res.json();
+  //         setAiActive(data?.checks?.pandemiq?.status === 'healthy');
+  //       } else {
+  //         setAiActive(false);
+  //       }
+  //     } catch {
+  //       setAiActive(false);
+  //     }
+  //   };
+  //   checkAI();
+  //   const interval = setInterval(checkAI, 30000);
+  //   return () => clearInterval(interval);
+  // }, []);
 
   const activeView = useMemo(() => {
     const path = location.pathname;
     if (path.startsWith('/triage')) return 'triage';
     if (path.startsWith('/assessments')) return 'assessments';
     if (path.startsWith('/escalations')) return 'escalations';
-    if (path.startsWith('/ai-training')) return 'ai-training';
-    if (path.startsWith('/ai-review')) return 'ai-review';
+    // TODO: Re-add AI routes when AI features are re-enabled
+    // if (path.startsWith('/ai-training')) return 'ai-training';
+    // if (path.startsWith('/ai-review')) return 'ai-review';
     if (path.startsWith('/dev-center')) return 'dev-center';
     return 'dashboard';
   }, [location.pathname]);
@@ -144,8 +145,9 @@ function AppContent() {
     { id: 'triage', label: 'TRIAGE', icon: <TriageIcon />, path: '/triage' },
     { id: 'assessments', label: 'ASSESSMENTS', icon: <AssessmentIcon />, path: '/assessments' },
     { id: 'escalations', label: 'ESCALATIONS', icon: <EscalationIcon />, path: '/escalations' },
-    { id: 'ai-review', label: 'AI REVIEW', icon: <AITrainIcon />, path: '/ai-review' },
-    { id: 'ai-training', label: 'AI TRAINING', icon: <AITrainIcon />, path: '/ai-training' },
+    // TODO: Re-add AI nav items when AI features are re-enabled
+    // { id: 'ai-review', label: 'AI REVIEW', icon: <AITrainIcon />, path: '/ai-review' },
+    // { id: 'ai-training', label: 'AI TRAINING', icon: <AITrainIcon />, path: '/ai-training' },
     { id: 'dev-center', label: 'DEV CENTER', icon: <DevCenterIcon />, path: '/dev-center' },
   ];
 
@@ -206,19 +208,7 @@ function AppContent() {
         <header className="flex justify-between items-center mb-10 relative z-50">
           <div className="flex items-center gap-6">
             <h2 className="text-2xl font-black text-white tracking-widest uppercase">{activeView}</h2>
-            <div className={`px-5 py-2.5 glass-panel rounded-xl flex items-center gap-3 transition-all cursor-pointer ${aiActive
-              ? 'border-ghi-teal/20 hover:border-ghi-teal/50'
-              : 'border-slate-700/20 hover:border-slate-700/50'
-              }`}>
-              <div className={`w-2 h-2 rounded-full ${aiActive
-                ? 'bg-ghi-teal shadow-[0_0_10px_#00F2FF] animate-pulse'
-                : 'bg-slate-600'
-                }`}></div>
-              <div>
-                <p className="text-[10px] font-black text-white leading-none">AI {aiActive ? 'ACTIVE' : 'OFFLINE'}</p>
-                <p className="text-[8px] text-slate-500 font-bold uppercase mt-1">Neural Link</p>
-              </div>
-            </div>
+            {/* TODO: Re-add AI status indicator when AI features are re-enabled */}
           </div>
 
           <div className="flex gap-6 items-center flex-wrap">
@@ -248,8 +238,9 @@ function AppContent() {
             <Route path="/assessments" element={<AssessmentView />} />
             <Route path="/assessments/:signalId" element={<AssessmentView />} />
             <Route path="/escalations" element={<EscalationView />} />
-            <Route path="/ai-training" element={<PreferenceView />} />
-            <Route path="/ai-review" element={<AIReviewDashboard />} />
+            {/* TODO: Re-add AI routes when AI features are re-enabled */}
+            {/* <Route path="/ai-training" element={<PreferenceView />} /> */}
+            {/* <Route path="/ai-review" element={<AIReviewDashboard />} /> */}
             <Route path="/dev-center" element={<DevCenter />} />
           </Routes>
         </div>

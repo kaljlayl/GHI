@@ -222,7 +222,7 @@ const RRAForm = ({ signalId, initialData, onChange }: RRAFormProps) => {
             className={`ai-autofill-btn ${aiLoading ? 'loading' : ''}`}
           >
             {!aiLoading && <span className="ai-sparkles">✨</span>}
-            {aiLoading ? 'Analyzing...' : 'Auto-Fill with PandemIQ'}
+            {aiLoading ? 'Analyzing...' : 'Auto-Fill with PandiQ'}
           </button>
         )}
         {aiError && (

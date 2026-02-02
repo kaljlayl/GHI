@@ -38,6 +38,7 @@ from app.services.promed_collector import ProMEDCollector
 from app.services.who_don_collector import WHODONCollector
 from app.services.ecdc_collector import ECDCCollector
 from app.services.cdc_nndss_collector import CDCNNDSSCollector
+from app.services.ecdc_rss_collector import ECDCRSSCollector
 
 # Create tables (for development only - use Alembic in production)
 if settings.is_development and not settings.testing:
@@ -76,6 +77,7 @@ COLLECTOR_REGISTRY: List[Tuple[Type, str, str, int]] = [
     (WHODONCollector, "ENABLE_WHO_DON_POLLING", "WHO_DON_POLL_INTERVAL_MINUTES", 120),
     (ECDCCollector, "ENABLE_ECDC_POLLING", "ECDC_POLL_INTERVAL_MINUTES", 240),
     (CDCNNDSSCollector, "ENABLE_CDC_NNDSS_POLLING", "CDC_NNDSS_POLL_INTERVAL_MINUTES", 1440),
+    (ECDCRSSCollector, "ENABLE_ECDC_RSS_POLLING", "ECDC_RSS_POLL_INTERVAL_MINUTES", 120),
 ]
 
 
@@ -188,9 +190,9 @@ async def poll_all_sources() -> List[Dict]:
     return results
 
 
-def get_all_collector_statuses() -> List[Dict]:
-    """Get status for all registered collectors."""
-    statuses = []
+def get_all_collector_statuses() -> Dict[str, Dict]:
+    """Get status for all registered collectors, keyed by source name."""
+    statuses = {}
     db = SessionLocal()
     try:
         for collector_class, enabled_env, _, _ in COLLECTOR_REGISTRY:
@@ -208,7 +210,7 @@ def get_all_collector_statuses() -> List[Dict]:
                 }
 
             status["enabled"] = enabled
-            statuses.append(status)
+            statuses[source_name] = status
     finally:
         db.close()
 
@@ -257,7 +259,7 @@ async def test_async_health():
 
 
 # API Routers
-from app.api.v1 import signals, assessments, escalations, auth, notifications, devtools, preferences, rlhf
+from app.api.v1 import signals, assessments, escalations, auth, notifications, devtools
 from app.api.v1 import health
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
@@ -266,6 +268,4 @@ app.include_router(assessments.router, prefix="/api/v1/assessments", tags=["Asse
 app.include_router(escalations.router, prefix="/api/v1/escalations", tags=["Escalations"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"])
 app.include_router(devtools.router, prefix="/api/v1/devtools", tags=["DevTools"])
-app.include_router(preferences.router, prefix="/api/v1/preferences", tags=["Preferences/RLHF"])
-app.include_router(rlhf.router, prefix="/api/v1/rlhf", tags=["RLHF Training"])
 app.include_router(health.router, prefix="/api/v1/health", tags=["Health"])
