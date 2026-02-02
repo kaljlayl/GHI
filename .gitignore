@@ -194,3 +194,51 @@ ghi_system.db
 
 # Root Markdown files (Implementation docs, Agent guides, etc.)
 /*.md
+
+# AI/ML Training Files (too large for git, sensitive)
+models/
+outputs/
+outputs-deepseek/
+*.safetensors
+*.bin
+*.gguf
+*.ggml
+trainer_state.json
+
+# Training data (large files)
+training_data/
+training_data/narratives.csv
+training_data/narratives_clean.csv
+training_data/sft_train.jsonl
+training_data/band_validation/
+
+# Validation reports (generated, large)
+reports/
+
+# Plan folder (AI-generated plans, local only)
+Plan/
+
+# BAND file (AI training artifact)
+BAND
+
+# AI Assistant configurations and instructions
+.agent/
+.claude/
+.gemini/
+CLAUDE.md
+claude.md
+AGENTS.md
+agents.md
+
+# Disabled AI features (kept locally for future re-enabling)
+frontend/src/views/.disabled-ai/
+frontend/src/components/.disabled-ai/
+
+# AI Training code and services (local only)
+services/PandiQ_AI/
+backend/app/ml/
+split_validation_phases.py
+validation_data_synth.py
+
+# Jupyter notebooks (training related)
+*.ipynb
