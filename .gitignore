@@ -252,3 +252,27 @@ setup_local.ps1
 response.json
 /package.json
 /package-lock.json
+
+# Backend AI/RLHF APIs (disabled, kept locally)
+backend/app/api/v1/preferences.py
+backend/app/api/v1/rlhf.py
+backend/app/services/ai_client.py
+
+# Frontend AI components (disabled, kept locally)
+frontend/src/components/AIReviewDashboard.tsx
+frontend/src/components/AIStatusCard.tsx
+frontend/src/components/AIStatusInline.tsx
+frontend/src/views/PreferenceView.tsx
+
+# Dev/troubleshooting docs (local only)
+frontend/LAYOUT_ISSUES.md
+frontend/QUICK_CHECKLIST.txt
+frontend/TROUBLESHOOTING_SUMMARY.md
+frontend/VISUAL_TESTING_GUIDE.md
+
+# Backend test/seed scripts (local only)
+backend/backfill_cases.py
+backend/batch_reanalyze.py
+backend/seed_users.py
+backend/test_auth.py
+backend/test_map_endpoint.py
