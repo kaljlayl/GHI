@@ -245,3 +245,4 @@ validation_data_synth.py
 
 # LoRA config files (AI training)
 *lora_config*.json
+setup_local.ps1
