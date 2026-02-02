@@ -276,3 +276,6 @@ backend/batch_reanalyze.py
 backend/seed_users.py
 backend/test_auth.py
 backend/test_map_endpoint.py
+backend/app/seed_signals.py
+backend/app/seed_users.py
+backend/scripts/backfill_geocoding.py
