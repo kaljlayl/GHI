@@ -246,3 +246,9 @@ validation_data_synth.py
 # LoRA config files (AI training)
 *lora_config*.json
 setup_local.ps1
+
+# Local config and test files
+.mcp.json
+response.json
+/package.json
+/package-lock.json
