@@ -222,6 +222,10 @@ export default function SurveillanceMap({ signals, height = '600px' }: Surveilla
           <MarkerClusterGroup
             chunkedLoading
             maxClusterRadius={20}
+            spiderfyOnMaxZoom={true}
+            showCoverageOnHover={false}
+            zoomToBoundsOnClick={true}
+            disableClusteringAtZoom={18}
             iconCreateFunction={(cluster: any) => {
               const count = cluster.getChildCount();
               return L.divIcon({
