@@ -38,23 +38,35 @@ services:
       context: ./services/PandIQ_AI
     container_name: ghi-pandiq-ai
     environment:
+      # Dual-Model Architecture Configuration
+      USE_DUAL_MODEL: ${USE_DUAL_MODEL:-true}
+      LOAD_MODE: ${PANDIQ_LOAD_MODE:-both}
+      # Student Model (Llama-3.1-8B) - Classification
+      STUDENT_MODEL_NAME: ${PANDIQ_MODEL_NAME:-meta-llama/Llama-3.1-8B-Instruct}
+      STUDENT_MODEL_PATH: ${PANDIQ_MODEL_PATH:-/app/models/Llama-3.1-8B-Instruct}
+      STUDENT_ADAPTER_PATH: ${STUDENT_ADAPTER_PATH:-/app/adapters/pandiq-lora}
+      # Teacher Model (DeepSeek-R1-Distill) - Reasoning
+      TEACHER_MODEL_NAME: ${PANDIQ_TEACHER_MODEL_NAME:-deepseek-ai/DeepSeek-R1-Distill-Llama-8B}
+      TEACHER_MODEL_PATH: ${PANDIQ_TEACHER_MODEL_PATH:-/app/models/DeepSeek-R1-Distill-Llama-8B}
+      TEACHER_ADAPTER_PATH: ${TEACHER_ADAPTER_PATH:-/app/adapters/pandiq-deepseek-lora}
+      # Quantization & Device
       QUANTIZATION: ${PANDIQ_QUANTIZATION:-4bit}
-      MODEL_NAME: ${PANDIQ_MODEL_NAME:-meta-llama/Llama-3.1-8B-Instruct}
       DEVICE: ${PANDIQ_DEVICE:-cuda}
-      # GPU Memory - increased to 70% with fragmentation prevention
+      # GPU Memory - increased to 85% for dual models with fragmentation prevention
       PYTORCH_CUDA_ALLOC_CONF: "max_split_size_mb:512,expandable_segments:True"
-      CUDA_MEMORY_FRACTION: "0.7"
+      CUDA_MEMORY_FRACTION: ${CUDA_MEMORY_FRACTION:-0.85}
       # RLHF Training directories
-      ADAPTERS_DIR: /app/models/adapters
+      ADAPTERS_DIR: /app/adapters
       REWARD_MODELS_DIR: /app/models/reward
       TRAINING_DATA_DIR: /app/data/training
     ports:
       - "8001:8001"
     volumes:
-      - pandiq_models:/app/models
+      # Mount local models directly for faster iteration
+      - ./models:/app/models:ro
+      # Mount trained LoRA adapters (using parent folder for simpler mount)
+      - ./adapters:/app/adapters:ro
       - pandiq_cache:/root/.cache/huggingface
-      - pandiq_adapters:/app/models/adapters
-      - pandiq_reward:/app/models/reward
     deploy:
       resources:
         limits:
@@ -80,8 +92,12 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-ghi_surveillance}}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      PANDIQ_URL: ${PANDIQ_SERVICE_URL:-http://pandiq-ai:8001}
+      PANDIQ_SERVICE_URL: ${PANDIQ_SERVICE_URL:-http://pandiq-ai:8001}
       ENABLE_AI_ANALYSIS: ${ENABLE_AI_ANALYSIS:-1}
+      USE_DUAL_MODEL: ${USE_DUAL_MODEL:-true}
+      AUTO_ANALYZE_NEW_SIGNALS: ${AUTO_ANALYZE_NEW_SIGNALS:-false}
+      AI_QUEUE_MAX_SIZE: ${AI_QUEUE_MAX_SIZE:-1000}
+      GEOCODING_QUEUE_MAX_SIZE: ${GEOCODING_QUEUE_MAX_SIZE:-10000}
       # Data collectors - enable/disable polling
       ENABLE_BEACON_POLLING: ${ENABLE_BEACON_POLLING:-1}
       ENABLE_PROMED_POLLING: ${ENABLE_PROMED_POLLING:-1}

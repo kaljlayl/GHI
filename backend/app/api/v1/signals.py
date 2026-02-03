@@ -22,6 +22,7 @@ def get_signals(
     status: str = None,
     disease: str = None,
     location: str = None,
+    needs_human_review: bool = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -35,6 +36,8 @@ def get_signals(
         query = query.filter(
             (Signal.country == location) | (Signal.location == location)
         )
+    if needs_human_review is not None:
+        query = query.filter(Signal.needs_human_review == needs_human_review)
     return query.order_by(Signal.priority_score.desc()).all()
 
 @router.get("/filters", response_model=FilterOptionsResponse)
@@ -426,8 +429,11 @@ def get_recent_ai_results(
             "ai_processing_error": s.ai_processing_error,
             "priority_score": float(s.priority_score) if s.priority_score else None,
             "date_reported": s.date_reported.isoformat() if s.date_reported else None,
+            # IHR Annex 2 threshold flags
+            "ihr_critical": s.ihr_critical,
+            "ihr_yes_count": s.ihr_yes_count,
         })
-    
+
     return {
         "count": len(results),
         "results": results
@@ -472,6 +478,40 @@ def review_ai_analysis(
         "signal_id": str(signal_id),
         "ai_analysis_status": status,
         "ai_review_notes": notes
+    }
+
+
+@router.post("/ai/send-to-triage/{signal_id}")
+def send_to_triage(
+    signal_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Flag a signal for human expert review.
+    This moves the signal from AI Review to the Expert Queue (Triage).
+    
+    Args:
+        signal_id: Signal to send to triage
+    
+    Returns:
+        Updated signal info
+    """
+    signal = db.query(Signal).filter(Signal.id == signal_id).first()
+    if not signal:
+        raise HTTPException(status_code=404, detail="Signal not found")
+    
+    # Set the flag for human review
+    signal.needs_human_review = True
+    signal.ai_analysis_status = "needs_review"  # Also update analysis status
+    
+    db.commit()
+    
+    return {
+        "message": "Signal sent to Expert Queue for human review",
+        "signal_id": str(signal_id),
+        "needs_human_review": True,
+        "ai_analysis_status": "needs_review"
     }
 
 
@@ -571,7 +611,15 @@ def get_ai_analysis_stats(
         Signal.ai_classification.isnot(None)
     ).group_by(Signal.ai_classification).all():
         classification_counts[row[0] or "unknown"] = row[1]
-    
+
+    # Count IHR critical signals (2+ Yes answers in ai_risk_factors)
+    # Since ihr_critical is a computed property, we need to check in Python
+    ihr_critical_count = 0
+    signals_with_ihr = db.query(Signal).filter(Signal.ai_risk_factors.isnot(None)).all()
+    for s in signals_with_ihr:
+        if s.ihr_critical:
+            ihr_critical_count += 1
+
     return {
         "total_signals": total,
         "ai_processed": processed,
@@ -589,7 +637,8 @@ def get_ai_analysis_stats(
             "low": low             # 0-49
         },
         "by_classification": classification_counts,
-        "average_confidence": round(float(avg_confidence), 2) if avg_confidence else None
+        "average_confidence": round(float(avg_confidence), 2) if avg_confidence else None,
+        "ihr_critical_count": ihr_critical_count  # IHR Annex 2 threshold met (2+ Yes)
     }
 
 

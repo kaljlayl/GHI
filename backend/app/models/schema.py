@@ -64,6 +64,8 @@ class Signal(Base):
     ai_processing_error = Column(Text)  # Error message if AI analysis failed
     ai_analysis_status = Column(String(30), default="pending")  # pending, completed, needs_review, failed
     ai_review_notes = Column(Text)  # Analyst notes on AI analysis quality
+    ai_model_version = Column(String(50))  # Version of the AI model used for analysis
+    needs_human_review = Column(Boolean, default=False, index=True)  # Flag if signal requires human expert analysis
 
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow)
     updated_at = Column(DateTime(timezone=True), default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
@@ -71,6 +73,55 @@ class Signal(Base):
 
     assessments = relationship("Assessment", back_populates="signal")
     escalations = relationship("Escalation", back_populates="signal")
+
+    @property
+    def ihr_critical(self) -> bool:
+        """
+        Check if signal meets IHR Annex 2 threshold (2+ Yes answers).
+
+        Per WHO IHR Annex 2 decision instrument:
+        - If 2+ questions answered "Yes" → Potential PHEIC
+        - Must notify WHO and escalate to director
+
+        Returns:
+            True if signal has 2+ IHR questions answered Yes
+        """
+        if not self.ai_risk_factors:
+            return False
+
+        ihr = self.ai_risk_factors
+        if not isinstance(ihr, dict):
+            return False
+
+        yes_count = sum([
+            bool(ihr.get("question_1_serious_impact", {}).get("answer", False)),
+            bool(ihr.get("question_2_unusual_unexpected", {}).get("answer", False)),
+            bool(ihr.get("question_3_international_spread", {}).get("answer", False)),
+            bool(ihr.get("question_4_travel_trade_restrictions", {}).get("answer", False))
+        ])
+        return yes_count >= 2
+
+    @property
+    def ihr_yes_count(self) -> int:
+        """
+        Count of IHR Annex 2 questions answered Yes.
+
+        Returns:
+            Number of Yes answers (0-4)
+        """
+        if not self.ai_risk_factors:
+            return 0
+
+        ihr = self.ai_risk_factors
+        if not isinstance(ihr, dict):
+            return 0
+
+        return sum([
+            bool(ihr.get("question_1_serious_impact", {}).get("answer", False)),
+            bool(ihr.get("question_2_unusual_unexpected", {}).get("answer", False)),
+            bool(ihr.get("question_3_international_spread", {}).get("answer", False)),
+            bool(ihr.get("question_4_travel_trade_restrictions", {}).get("answer", False))
+        ])
 
 class Assessment(Base):
     __tablename__ = "assessments"

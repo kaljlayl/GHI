@@ -254,3 +254,36 @@ async def add_log_entry(
         return {"error": "Invalid service"}
     LogBuffer.add_log(service, message)
     return {"status": "ok", "message": message}
+
+
+# AI Analysis Queue Control
+@router.get("/queue/status")
+async def get_queue_status(current_user: User = Depends(get_current_user)):
+    """Get AI analysis queue status."""
+    from app.services import ai_analysis_queue
+    status = ai_analysis_queue.get_queue_status()
+    return status
+
+
+@router.post("/queue/pause")
+async def pause_queue(current_user: User = Depends(get_current_user)):
+    """Pause the AI analysis queue."""
+    # Check role permissions
+    if current_user.role not in ["Senior Analyst", "Director", "Admin"]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    from app.services import ai_analysis_queue
+    await ai_analysis_queue.stop_queue_processor()
+    return {"status": "paused", "message": "AI analysis queue paused successfully"}
+
+
+@router.post("/queue/resume")
+async def resume_queue(current_user: User = Depends(get_current_user)):
+    """Resume the AI analysis queue."""
+    # Check role permissions
+    if current_user.role not in ["Senior Analyst", "Director", "Admin"]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    from app.services import ai_analysis_queue
+    await ai_analysis_queue.start_queue_processor()
+    return {"status": "running", "message": "AI analysis queue resumed successfully"}

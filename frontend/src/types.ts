@@ -1,3 +1,16 @@
+// IHR Annex 2 Assessment from AI analysis
+export type IHRAssessmentQuestion = {
+  answer: boolean;
+  reasoning: string;
+};
+
+export type IHRAssessmentFromAI = {
+  question_1_serious_impact?: IHRAssessmentQuestion;
+  question_2_unusual_unexpected?: IHRAssessmentQuestion;
+  question_3_international_spread?: IHRAssessmentQuestion;
+  question_4_travel_trade_restrictions?: IHRAssessmentQuestion;
+};
+
 export type Signal = {
   id: string;
   beacon_event_id?: string | null;
@@ -27,6 +40,10 @@ export type Signal = {
   ai_suggested_actions?: string[] | null;
   ai_last_processed_at?: string | null;
   ai_processing_error?: string | null;
+  ai_risk_factors?: IHRAssessmentFromAI | null;
+  // IHR Annex 2 threshold flags (computed from ai_risk_factors)
+  ihr_critical?: boolean;  // True if 2+ IHR questions answered Yes
+  ihr_yes_count?: number;  // Count of Yes answers (0-4)
 };
 
 export type Assessment = {

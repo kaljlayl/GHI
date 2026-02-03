@@ -83,6 +83,7 @@ class GeocodeSource(str, Enum):
     SEED = "seed"
     FAILED = "failed"
     PENDING = "pending"
+    SOURCE_PROVIDED = "source_provided"  # Coordinates provided by data source
 
 
 class RiskClassification(str, Enum):
@@ -101,6 +102,8 @@ VALID_SOURCES = [
     "WHO DON",
     "ECDC",
     "CDC NNDSS",
+    "ECDC-RSS",
+    "HealthMap",
 ]
 
 

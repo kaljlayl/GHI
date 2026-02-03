@@ -33,34 +33,74 @@ const SignalCard = ({ signal }: { signal: Signal }) => {
             {/* AI Analysis Badge - inline with priority badge */}
             {signal.ai_risk_score !== null && signal.ai_risk_score !== undefined && (
               <div className="ai-tooltip">
-                <div className={`ai-badge text-[8px] ${signal.ai_classification === 'Critical' ? 'ai-score-critical' :
+                <div className={`ai-badge text-[8px] ${
+                  signal.ihr_critical ? 'ai-score-critical border border-red-400 animate-pulse' :
+                  signal.ai_classification === 'Critical' ? 'ai-score-critical' :
                   signal.ai_classification === 'High' ? 'ai-score-high' :
-                    signal.ai_classification === 'Medium' ? 'ai-score-medium' :
-                      'ai-score-low'
-                  }`}>
-                  <span>AI: {signal.ai_risk_score}</span>
-                  {signal.ai_confidence && (
-                    <span className="opacity-75">
-                      ({Math.round(signal.ai_confidence * 100)}%)
-                    </span>
-                  )}
-                </div>
-                {signal.ai_summary && (
-                  <div className="ai-tooltip-content">
-                    <div className="font-bold mb-1">{signal.ai_classification} Risk</div>
-                    <div className="text-xs opacity-90">{signal.ai_summary}</div>
-                    {signal.ai_suggested_actions && signal.ai_suggested_actions.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-white/20">
-                        <div className="font-semibold text-[10px] uppercase">Suggested Actions:</div>
-                        <ul className="text-xs opacity-90 list-disc list-inside">
-                          {signal.ai_suggested_actions.slice(0, 2).map((action, i) => (
-                            <li key={i}>{action}</li>
-                          ))}
-                        </ul>
+                  signal.ai_classification === 'Medium' ? 'ai-score-medium' :
+                  'ai-score-low'
+                }`}>
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[7px] opacity-75">Risk:</span>
+                      <span className="font-bold">{signal.ai_risk_score}</span>
+                      {signal.ihr_critical && (
+                        <span className="text-[6px] bg-red-600 px-1 rounded">IHR</span>
+                      )}
+                    </div>
+                    {signal.ai_confidence && (
+                      <div className="text-[7px] opacity-75">
+                        Conf: {Math.round(signal.ai_confidence * 100)}%
                       </div>
                     )}
                   </div>
-                )}
+                </div>
+                {/* Enhanced Tooltip */}
+                <div className="ai-tooltip-content">
+                  <div className="font-bold mb-1">{signal.ai_classification} Risk</div>
+
+                  {/* Priority Score Explanation */}
+                  <div className="text-[10px] mb-2 pb-2 border-b border-white/20">
+                    <div className="opacity-75 mb-1">Priority Score: {signal.ai_risk_score}/100</div>
+                    <div className="opacity-60 text-[9px]">
+                      Based on severity, spread potential, scale, international concern
+                    </div>
+                  </div>
+
+                  {/* Confidence Explanation */}
+                  {signal.ai_confidence && (
+                    <div className="text-[10px] mb-2 pb-2 border-b border-white/20">
+                      <div className="opacity-75 mb-1">Confidence: {Math.round(signal.ai_confidence * 100)}%</div>
+                      <div className="opacity-60 text-[9px]">
+                        AI certainty based on data quality and pattern recognition
+                      </div>
+                    </div>
+                  )}
+
+                  {/* IHR Status */}
+                  {signal.ihr_critical && (
+                    <div className="text-[10px] mb-2 pb-2 border-b border-white/20 text-red-300">
+                      <div className="font-bold">⚠️ IHR CRITICAL ({signal.ihr_yes_count || '2+'}/4 Yes)</div>
+                      <div className="opacity-75 text-[9px]">
+                        2+ IHR criteria met - Potential PHEIC, notify WHO
+                      </div>
+                    </div>
+                  )}
+
+                  {signal.ai_summary && (
+                    <div className="text-xs opacity-90">{signal.ai_summary}</div>
+                  )}
+                  {signal.ai_suggested_actions && signal.ai_suggested_actions.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-white/20">
+                      <div className="font-semibold text-[10px] uppercase">Suggested Actions:</div>
+                      <ul className="text-xs opacity-90 list-disc list-inside">
+                        {signal.ai_suggested_actions.slice(0, 2).map((action, i) => (
+                          <li key={i}>{action}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -101,7 +141,7 @@ const SignalCard = ({ signal }: { signal: Signal }) => {
         </div>
       </div>
 
-      <p className="text-slate-400 text-xs mb-8 line-clamp-3 leading-relaxed font-medium italic relative z-10" title={signal.description || 'No description available.'}>
+      <p className="text-slate-400 text-xs mb-8 leading-relaxed font-medium italic relative z-10" title={signal.description || 'No description available.'}>
         "{signal.description || 'No description available.'}"
       </p>
 
@@ -135,7 +175,7 @@ const Triage = () => {
   });
 
   const { signals, loading, error } = useLiveSignals({
-    status: 'Pending Triage',
+    needs_human_review: true,  // Only show signals explicitly sent for human review
     disease: selectedDisease || undefined,
     location: selectedLocation || undefined,
     pollIntervalMs: 15000,
@@ -184,6 +224,25 @@ const Triage = () => {
               Intel Queue:{' '}
               <span className="text-ghi-teal neon-text">{signals.length} Active Signals</span>
             </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Workflow Banner */}
+      <div className="bg-gradient-to-r from-amber-900/30 to-orange-900/20 border border-amber-500/30 rounded-2xl p-5">
+        <div className="flex items-start gap-3">
+          <span className="text-2xl">🧠</span>
+          <div className="flex-1">
+            <p className="text-sm text-slate-200 leading-relaxed">
+              <span className="font-bold text-amber-300">Expert Analysis Queue:</span>
+              These signals were flagged from Signal Review and require deep human expertise for IHR assessment.
+            </p>
+            {signals.length === 0 && !loading && (
+              <p className="text-slate-400 text-xs mt-2 flex items-center gap-2">
+                <span>✨</span>
+                <span>Queue is empty - all signals are being handled by AI!</span>
+              </p>
+            )}
           </div>
         </div>
       </div>

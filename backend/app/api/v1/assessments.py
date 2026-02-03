@@ -171,3 +171,50 @@ async def complete_assessment(
     db.commit()
     db.refresh(db_assessment)
     return db_assessment
+
+@router.get("/archived/list", response_model=List[AssessmentResponse])
+def get_archived_assessments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 50
+):
+    """Get archived assessments. Requires authentication."""
+    # Query archived assessments (where associated signal has status 'Archived')
+    archived = db.query(Assessment).join(Signal).filter(
+        Signal.current_status == "Archived"
+    ).order_by(Assessment.completed_at.desc()).offset(skip).limit(limit).all()
+    return archived
+
+@router.post("/{assessment_id}/reopen", response_model=AssessmentResponse)
+def reopen_archived_assessment(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Reopen an archived assessment for re-assessment. Requires authentication."""
+    # Check role permissions
+    if current_user.role not in ["Analyst", "Senior Analyst", "Director", "Admin"]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    db_assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if not db_assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+
+    # Verify it's actually archived
+    signal = db.query(Signal).filter(Signal.id == db_assessment.signal_id).first()
+    if not signal or signal.current_status != "Archived":
+        raise HTTPException(status_code=400, detail="Assessment is not archived")
+
+    # Reset status to allow re-assessment
+    db_assessment.status = "In Progress"
+    db_assessment.outcome_decision = None
+    db_assessment.outcome_justification = None
+    db_assessment.completed_at = None
+
+    # Reset signal status
+    signal.current_status = "Pending Assessment"
+
+    db.commit()
+    db.refresh(db_assessment)
+    return db_assessment

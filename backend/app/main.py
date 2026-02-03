@@ -30,7 +30,14 @@ from app.database import Base, SessionLocal, engine
 
 # Import middleware and exception handlers
 from app.middleware import setup_rate_limiting
+from app.middleware.logging_middleware import LoggingMiddleware, setup_correlation_logging
 from app.exceptions import setup_exception_handlers
+
+# Import AI analysis queue
+from app.services.ai_analysis_queue import start_queue_processor, stop_queue_processor
+
+# Import geocoding queue
+from app.services.geocoding_queue import start_geocoding_processor, stop_geocoding_processor
 
 # Import all collectors
 from app.services.epidemic_signal_harvester import EpidemicSignalHarvester
@@ -39,6 +46,7 @@ from app.services.who_don_collector import WHODONCollector
 from app.services.ecdc_collector import ECDCCollector
 from app.services.cdc_nndss_collector import CDCNNDSSCollector
 from app.services.ecdc_rss_collector import ECDCRSSCollector
+from app.services.healthmap_collector import HealthMapCollector
 
 # Create tables (for development only - use Alembic in production)
 if settings.is_development and not settings.testing:
@@ -66,9 +74,16 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list if settings.is_production else ["*"],
     allow_credentials=True if settings.is_production else False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
+    expose_headers=["X-Correlation-ID"],
     max_age=3600,
 )
+
+# Add logging middleware for correlation IDs and request tracking
+app.add_middleware(LoggingMiddleware)
+
+# Setup correlation logging (adds correlation_id to all log records)
+setup_correlation_logging()
 
 # Collector registry: (CollectorClass, env_enabled_key, poll_interval_env_key, default_interval_minutes)
 COLLECTOR_REGISTRY: List[Tuple[Type, str, str, int]] = [
@@ -78,6 +93,7 @@ COLLECTOR_REGISTRY: List[Tuple[Type, str, str, int]] = [
     (ECDCCollector, "ENABLE_ECDC_POLLING", "ECDC_POLL_INTERVAL_MINUTES", 240),
     (CDCNNDSSCollector, "ENABLE_CDC_NNDSS_POLLING", "CDC_NNDSS_POLL_INTERVAL_MINUTES", 1440),
     (ECDCRSSCollector, "ENABLE_ECDC_RSS_POLLING", "ECDC_RSS_POLL_INTERVAL_MINUTES", 120),
+    (HealthMapCollector, "ENABLE_HEALTHMAP_POLLING", "HEALTHMAP_POLL_INTERVAL_MINUTES", 30),
 ]
 
 
@@ -222,6 +238,12 @@ async def startup_event() -> None:
     """Application startup: initialize services and start background tasks."""
     logger.info(f"Starting GHI System (environment: {settings.environment})")
 
+    # Start AI analysis queue processor
+    await start_queue_processor()
+
+    # Start geocoding queue processor
+    await start_geocoding_processor()
+
     # Start background polling tasks for all enabled collectors
     enabled = get_enabled_collectors()
 
@@ -239,6 +261,12 @@ async def startup_event() -> None:
 async def shutdown_event() -> None:
     """Application shutdown: cleanup resources."""
     logger.info("GHI System shutting down")
+
+    # Stop AI analysis queue processor
+    await stop_queue_processor()
+
+    # Stop geocoding queue processor
+    await stop_geocoding_processor()
 
 
 # Legacy health endpoints (kept for backward compatibility)

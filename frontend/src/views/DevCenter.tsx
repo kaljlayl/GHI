@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { pollAllCollectors, getCollectorsStatus } from '../api/ghi';
-import type { CollectorResult } from '../api/ghi';
+import { pollAllCollectors, getCollectorsStatus, getAIAnalysisQueueStatus, pauseQueue, resumeQueue } from '../api/ghi';
+import type { CollectorResult, AIAnalysisQueueStatus } from '../api/ghi';
+import ModelManager from '../components/ModelManager';
+import ArchivedReports from '../components/ArchivedReports';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -277,6 +279,8 @@ const DevCenter = () => {
   const [pollResults, setPollResults] = useState<CollectorResult[] | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
   const [collectorsStatus, setCollectorsStatus] = useState<Record<string, any>>({});
+  const [queueStatus, setQueueStatus] = useState<AIAnalysisQueueStatus | null>(null);
+  const [isTogglingQueue, setIsTogglingQueue] = useState(false);
   const { token } = useAuth();
 
   const handlePollAllCollectors = async () => {
@@ -305,6 +309,33 @@ const DevCenter = () => {
     }
   };
 
+  const fetchQueueStatus = async () => {
+    try {
+      const status = await getAIAnalysisQueueStatus();
+      setQueueStatus(status);
+    } catch (err) {
+      console.error('Failed to fetch queue status:', err);
+    }
+  };
+
+  const handleToggleQueue = async () => {
+    if (!queueStatus) return;
+
+    setIsTogglingQueue(true);
+    try {
+      if (queueStatus.status === 'running') {
+        await pauseQueue();
+      } else {
+        await resumeQueue();
+      }
+      await fetchQueueStatus();
+    } catch (err: any) {
+      alert(err.message || 'Failed to toggle queue');
+    } finally {
+      setIsTogglingQueue(false);
+    }
+  };
+
   useEffect(() => {
     const fetchStatus = async () => {
       try {
@@ -320,11 +351,14 @@ const DevCenter = () => {
 
     fetchStatus();
     fetchCollectorsStatus();
+    fetchQueueStatus();
     const interval = setInterval(fetchStatus, 30000);
     const collectorInterval = setInterval(fetchCollectorsStatus, 60000);
+    const queueInterval = setInterval(fetchQueueStatus, 15000);
     return () => {
       clearInterval(interval);
       clearInterval(collectorInterval);
+      clearInterval(queueInterval);
     };
   }, [token]);
 
@@ -460,6 +494,63 @@ const DevCenter = () => {
           </div>
         )}
       </div>
+
+      {/* AI Analysis Queue Control */}
+      <div className="glass-panel rounded-xl p-4 border border-purple-500/10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="text-purple-400">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+              </svg>
+            </div>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">AI Analysis Queue</span>
+            {queueStatus && (
+              <>
+                <div className={`w-1.5 h-1.5 rounded-full ${
+                  queueStatus.status === 'running' ? 'bg-ghi-success shadow-[0_0_6px_#39FF14]' :
+                  queueStatus.status === 'paused' ? 'bg-ghi-warning shadow-[0_0_6px_#FFDD00]' :
+                  'bg-slate-600'
+                }`}></div>
+                <span className="text-[8px] text-slate-500 font-mono">
+                  {queueStatus.queue_size}/{queueStatus.max_size} queued
+                </span>
+              </>
+            )}
+          </div>
+          <button
+            onClick={handleToggleQueue}
+            disabled={isTogglingQueue || !queueStatus}
+            className={`px-4 py-2 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all ${
+              isTogglingQueue || !queueStatus
+                ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                : queueStatus.status === 'running'
+                ? 'bg-ghi-warning/20 text-ghi-warning hover:bg-ghi-warning/30 border border-ghi-warning/30'
+                : 'bg-ghi-success/20 text-ghi-success hover:bg-ghi-success/30 border border-ghi-success/30'
+            }`}
+          >
+            {isTogglingQueue ? (
+              <span className="flex items-center gap-2">
+                <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                {queueStatus?.status === 'running' ? 'Pausing...' : 'Resuming...'}
+              </span>
+            ) : queueStatus?.status === 'running' ? (
+              '⏸ Pause Queue'
+            ) : (
+              '▶ Resume Queue'
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* AI Model Manager */}
+      <ModelManager />
+
+      {/* Archived Reports */}
+      <ArchivedReports />
 
       {/* Terminal Grid - Each terminal has its own fixed height */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

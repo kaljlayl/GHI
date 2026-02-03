@@ -3,6 +3,7 @@ Base collector class for disease surveillance data sources.
 All source-specific collectors should inherit from this class.
 """
 
+import asyncio
 import datetime
 import hashlib
 import logging
@@ -24,6 +25,9 @@ from app.services.data_standards import (
     GeocodeSource,
     standardize_signal_data,
 )
+from app.services.ai_analysis_queue import queue_signal_for_analysis
+from app.services.geocoding_queue import queue_signal_for_geocoding
+from app.services.disease_transmissibility import is_communicable
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +157,7 @@ class BaseCollector(ABC):
             return new_count
 
         except Exception as e:
+            self.db.rollback()  # Rollback failed transaction
             self._status["last_sync_error"] = str(e)
             logger.error(f"[{self.SOURCE_NAME}] Sync failed: {e}")
             raise
@@ -171,6 +176,16 @@ class BaseCollector(ABC):
                 logger.warning(f"[{self.SOURCE_NAME}] Skipping event with missing disease/country: {event}")
                 continue
 
+            # Filter non-communicable diseases
+            transmissibility = is_communicable(disease)
+            if not transmissibility["should_include"]:
+                logger.info(f"[{self.SOURCE_NAME}] Filtering out non-communicable: {disease} - {transmissibility['reason']}")
+                continue
+
+            # If needs AI review, log it for future implementation
+            if transmissibility["needs_ai_review"]:
+                logger.debug(f"[{self.SOURCE_NAME}] Disease needs AI classification: {disease}")
+
             location = self._clean_text(event.get("location"))
             description = self._redact_text(event.get("description"))
             cases = self._to_int(event.get("cases"))
@@ -181,12 +196,22 @@ class BaseCollector(ABC):
             source_event_id = event.get("source_event_id") or self._derive_event_id(event, source_url, disease, date_reported)
 
             # Calculate case fatality rate
+            # Capped at 999.99 to fit Numeric(5, 2) column constraint
             case_fatality_rate = None
             if cases > 0 and deaths >= 0:
-                case_fatality_rate = round((deaths / cases) * 100, 2)
+                cfr = round((deaths / cases) * 100, 2)
+                # Cap at 999.99 to prevent Numeric(5,2) overflow (max is 999.99)
+                # CFR > 100% can happen with data quality issues (more deaths than cases)
+                case_fatality_rate = min(cfr, 999.99)
 
-            # Geocode location
-            geocode_result = await self._geocode_location(country, location)
+            # Skip geocoding for now - will be done asynchronously
+            geocode_result = {
+                "latitude": None,
+                "longitude": None,
+                "geocode_source": GeocodeSource.PENDING.value,
+                "geocoded_at": None,
+                "location_hash": None
+            }
 
             # Build normalized event with standardized defaults
             normalized_event = {
@@ -274,6 +299,23 @@ class BaseCollector(ABC):
         signal = Signal(**event_data)
         self.db.add(signal)
         self.db.flush()
+
+        # Queue for AI analysis (async, non-blocking)
+        try:
+            # Determine priority: critical signals get higher priority
+            priority = 1 if (signal.priority_score and signal.priority_score >= 85) else 0
+            asyncio.create_task(queue_signal_for_analysis(signal.id, priority=priority))
+            logger.debug(f"[{self.SOURCE_NAME}] Queued signal {signal.id} for AI analysis")
+        except Exception as e:
+            logger.warning(f"[{self.SOURCE_NAME}] Failed to queue signal {signal.id} for AI: {e}")
+
+        # Queue for geocoding (async, non-blocking)
+        try:
+            location = signal.location if signal.location != StandardDefaults.LOCATION_NOT_SPECIFIED else None
+            asyncio.create_task(queue_signal_for_geocoding(signal.id, signal.country, location))
+            logger.debug(f"[{self.SOURCE_NAME}] Queued signal {signal.id} for geocoding")
+        except Exception as e:
+            logger.warning(f"[{self.SOURCE_NAME}] Failed to queue signal {signal.id} for geocoding: {e}")
 
         # Notify analysts of critical signals
         if signal.priority_score and signal.priority_score >= 85:
@@ -413,10 +455,23 @@ class BaseCollector(ABC):
         return any(word in key_lower for word in DROP_KEYWORDS)
 
     def _calculate_priority(self, cases: int, cfr: Optional[float]) -> Optional[float]:
-        """Calculate priority score based on cases and case fatality rate."""
+        """
+        Calculate priority score based on cases and case fatality rate.
+
+        Priority score range: 0-100 (capped at 100 for Numeric(5,2) column).
+
+        Formula weights:
+        - 70% weight on severity (CFR)
+        - 30% weight on volume (cases, capped at 100)
+        """
         if cases == 0 and cfr is None:
             return None
-        severity = cfr or 0.0
+
+        # Cap CFR at 100% for calculation to prevent runaway scores
+        # (CFR > 100% indicates data quality issues)
+        severity = min(cfr or 0.0, 100.0)
         volume = min(cases, 100)
         score = (severity * 0.7) + (volume * 0.3)
+
+        # Cap final score at 100 (Numeric(5,2) can hold up to 999.99 but 100 is logical max)
         return round(min(100.0, score), 2)
